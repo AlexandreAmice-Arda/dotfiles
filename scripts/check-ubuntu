@@ -36,6 +36,11 @@ if ! command -v codex >/dev/null 2>&1 \
     printf 'missing codex\n' >&2
     exit 1
 fi
+if ! claude --version >/dev/null 2>&1 \
+    && ! "$HOME/.local/bin/claude" --version >/dev/null 2>&1; then
+    printf 'missing working Claude Code; run scripts/install\n' >&2
+    exit 1
+fi
 if ! command -v nwg-displays >/dev/null 2>&1; then
     printf 'missing nwg-displays; run scripts/install\n' >&2
     exit 1

@@ -20,16 +20,16 @@ and rules. The numeric order is intentional and must remain stable.
 Package declarations are separate from repository tooling. The root
 `Brewfile` is the macOS manifest and `packages/ubuntu.txt` is the Ubuntu
 manifest. `scripts/install` selects the platform, installs its manifest and
-Codex, and continues independent steps after failures. On Ubuntu it also
-configures vendor repositories for VS Code and Cloudflare One Client
+Codex and Claude Code, and continues independent steps after failures. On Ubuntu
+it also configures vendor repositories for VS Code and Cloudflare One Client
 (WARP), and installs Slack through its supported Snap. It registers the
 existing system-wide Sway session with a launcher that detects GPU drivers
 and connected displays at login, retaining both GPUs on hybrid machines.
 Older custom Sway entries are removed during installation.
-Both platform setup paths use
-OpenAI's official standalone installer for Codex; authentication and session
-state remain local. Installers live in `scripts/`, integration checks in
-`tests/`, and durable explanations in `docs/`; chezmoi ignores all three
+Both platform setup paths use the official native installers for Codex and
+Claude Code. Authentication and session state remain local. Installers live in
+`scripts/`, integration checks in `tests/`, and durable explanations in `docs/`.
+Chezmoi ignores all three
 tooling/document trees so they never appear in a rendered home.
 
 ## Executable ownership

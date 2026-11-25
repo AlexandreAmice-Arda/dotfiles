@@ -137,9 +137,9 @@ login, then run `warp-cli connect`. On macOS, open Cloudflare WARP and use
 Preferences → Account → Login with Cloudflare Zero Trust. Enrollment and
 credentials remain machine-local.
 
-Codex is installed automatically during the software-install step. Run
-`codex` once to sign in and create `~/.codex`; credentials and session state
-remain machine-local. Herdr is installed as a pinned external on Linux and
+The software-install step installs Codex and Claude Code on Ubuntu and macOS.
+Run `codex` and `claude` once to sign in. Credentials and session state remain
+machine-local. Herdr is installed as a pinned external on Linux and
 through Homebrew on macOS. After that first Codex launch, install Herdr's
 session hook while preserving other Codex hooks:
 

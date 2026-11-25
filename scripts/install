@@ -196,6 +196,21 @@ exit 1
 CODEX_INSTALL
 }
 
+install_claude_code() {
+    sh -eu -s -- claude-code <<'CLAUDE_CODE_INSTALL'
+if claude --version 2>/dev/null; then
+    exit 0
+fi
+
+installer=$(mktemp)
+trap 'rm -f -- "$installer"' EXIT
+curl --fail --silent --show-error --location \
+    --output "$installer" https://claude.ai/install.sh
+bash "$installer"
+claude --version
+CLAUDE_CODE_INSTALL
+}
+
 install_nwg_displays() {
     # A separate strict shell stops this component at its first failure.
     sh -eu -s -- nwg-displays <<'NWG_DISPLAYS_INSTALL'
@@ -351,6 +366,7 @@ case "$(uname -s)" in
         run_step 'Install Homebrew dependencies' brew bundle install --file "$repo_dir/Brewfile" --no-upgrade
         run_step 'Install Rust and Cargo' install_rust
         run_step 'Install Codex' install_codex
+        run_step 'Install Claude Code' install_claude_code
         finish_installation
         printf 'Launch AeroSpace and grant Accessibility permission.\n'
         exit 0
@@ -480,6 +496,7 @@ run_step 'Install Rust and Cargo' install_rust
 run_step 'Install automatic-timezoned' install_automatic_timezoned
 run_step 'Install Ghostty' "$repo_dir/scripts/install-ghostty"
 run_step 'Install Codex' install_codex
+run_step 'Install Claude Code' install_claude_code
 run_step 'Install nwg-displays' install_nwg_displays
 
 has_backlight=0

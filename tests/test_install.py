@@ -101,6 +101,7 @@ elif name == "snap":
         result, commands = self.run_installer([])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Software installation complete.", result.stdout)
+        self.assertEqual(commands[commands.index("install-codex") + 1], "install-claude-code")
         self.assertFalse(any("signal-desktop" in command for command in commands))
         self.assertEqual(commands[-1], "check-ubuntu")
 
@@ -118,6 +119,12 @@ elif name == "snap":
         self.assertIn("3 failed step(s)", result.stderr)
         self.assertIn("Install nwg-displays (exit 7)", result.stderr)
         self.assertNotIn("Software installation complete.", result.stdout)
+
+    def test_failed_claude_code_install_is_reported_and_later_steps_run(self):
+        result, commands = self.run_installer(["install-claude-code"])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Install Claude Code (exit 7)", result.stderr)
+        self.assertEqual(commands[-1], "check-ubuntu")
 
     def test_failed_package_update_continues(self):
         result, commands = self.run_installer(["sudo apt-get update"])
@@ -236,11 +243,11 @@ elif name == "snap":
         self.assertIn("Unsupported GTKLock version", result.stderr)
         self.assertFalse(any(command.startswith("curl ") for command in commands))
 
-    def test_macos_installs_homebrew_and_codex_without_ubuntu_packages(self):
+    def test_macos_installs_homebrew_and_agent_clis_without_ubuntu_packages(self):
         result, commands = self.run_installer([], platform="Darwin")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(any(command.startswith("brew bundle install ") for command in commands))
-        self.assertIn("install-codex", commands)
+        self.assertEqual(commands[commands.index("install-codex") + 1], "install-claude-code")
         self.assertNotIn("install-foot", commands)
         self.assertFalse(any(command.startswith("sudo apt-get ") for command in commands))
 
