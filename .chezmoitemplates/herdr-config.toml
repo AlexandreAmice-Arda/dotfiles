@@ -5,6 +5,20 @@ onboarding = false
 [theme]
 name = "tokyo-night"
 
+# The local client draws every Herdr UI, even over --remote, so the theme names
+# the machine running the panes: green for macOS, orange for Linux. The
+# remote-client config always uses the Linux palette.
+[theme.custom]
+{{- if eq .palette "macos" }}
+accent = "#9ece6a"
+sidebar_bg = "#14211a"
+active_row_bg = "#1e3326"
+{{- else }}
+accent = "#ff9e64"
+sidebar_bg = "#261a12"
+active_row_bg = "#3a2618"
+{{- end }}
+
 [keys]
 prefix = "ctrl+b"
 # Leave Ctrl+V available for ordinary text paste during remote attach.

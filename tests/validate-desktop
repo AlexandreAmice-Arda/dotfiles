@@ -410,7 +410,7 @@ for home in "$linux_portable" "$linux_workstation"; do
     jq empty "$home/.config/waybar/config.json"
     jq empty "$home/.config/swaync/config.json"
     python3 - "$home" <<'GTKLOCK'
-import configparser, pathlib, sys
+import configparser, pathlib, sys, tomllib
 home = pathlib.Path(sys.argv[1])
 config = configparser.ConfigParser(interpolation=None)
 config.read(home / '.config/gtklock/config.ini')
@@ -663,7 +663,7 @@ for home in "$linux_portable" "$linux_workstation" "$mac_portable"; do
     fi
 done
 python3 - "$linux_portable" "$mac_portable" <<'THEME'
-import configparser, pathlib, sys
+import configparser, pathlib, sys, tomllib
 linux, mac = map(pathlib.Path, sys.argv[1:])
 foot = configparser.ConfigParser(interpolation=None)
 foot.read(linux / '.config/foot/foot.ini')
@@ -689,9 +689,18 @@ assert 'gtk-titlebar = false' in linux_ghostty
 assert 'macos-titlebar-style' not in linux_ghostty
 assert 'macos-option-as-alt' not in linux_ghostty
 for relative in ('.tmux.conf', '.config/starship.toml', '.config/atuin/config.toml',
-                 '.config/herdr/config.toml', '.local/bin/terminal-main',
-                 '.local/bin/terminal-agents'):
+                 '.local/bin/terminal-main', '.local/bin/terminal-agents'):
     assert (linux / relative).read_bytes() == (mac / relative).read_bytes(), relative
+# Herdr shares everything except the per-OS accent: green on macOS, orange on
+# Linux. Remote attaches from macOS render with the Linux palette.
+herdr_mac = tomllib.loads((mac / '.config/herdr/config.toml').read_text())
+herdr_linux = tomllib.loads((linux / '.config/herdr/config.toml').read_text())
+herdr_remote = tomllib.loads((mac / '.config/herdr/remote-client.toml').read_text())
+assert herdr_mac['theme'].pop('custom')['accent'] == '#9ece6a'
+assert herdr_linux['theme']['custom']['accent'] == '#ff9e64'
+assert herdr_remote == herdr_linux, 'remote-client.toml'
+herdr_linux['theme'].pop('custom')
+assert herdr_mac == herdr_linux, '.config/herdr/config.toml'
 for source in (linux / '.config/nvim').rglob('*'):
     if source.is_file():
         relative = source.relative_to(linux)
