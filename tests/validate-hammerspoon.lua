@@ -26,6 +26,7 @@ local gui = app("com.apple.TextEdit")
 frontApp = gui
 pointerApp = gui
 hs = {
+    fs = {attributes = function() return nil end},
     autoLaunch = function() end,
     application = {
         frontmostApplication = function() return frontApp end,
@@ -72,6 +73,7 @@ local function event(key, flags, kind)
     end
     return e
 end
+package.path = "private_dot_hammerspoon/?.lua;" .. package.path
 assert(loadfile("private_dot_hammerspoon/init.lua"))()
 local function chord(key, flags, targetKey, targetFlags, native)
     posted = {}
@@ -208,3 +210,30 @@ assert(mouseCallback(right) == false)
 assert(right:getType() == mouseTypes.rightMouseDown)
 mouseFlags(right:getFlags(), {ctrl = true})
 print("Hammerspoon shortcut and mouse routing passed")
+
+local updateSlack, slackStatus, barArgs
+local function axElement(attributes)
+    return {attributeValue = function(_, attribute)
+        if attribute == "AXStatusLabel" then return slackStatus end
+        return attributes[attribute]
+    end}
+end
+local slackTile = axElement({AXTitle = "Slack"})
+local dockList = axElement({AXRole = "AXList", AXChildren = {slackTile}})
+local dockRoot = axElement({AXChildren = {dockList}})
+hs.fs.attributes = function() return {} end
+hs.application.get = function() return {} end
+hs.axuielement.applicationElement = function() return dockRoot end
+hs.task = {new = function(_, _, args)
+    return {start = function() barArgs = args end}
+end}
+hs.timer = {doEvery = function(_, update) updateSlack = update end}
+dofile("private_dot_hammerspoon/sketchybar.lua")
+assert(barArgs[4] == "drawing=off")
+slackStatus = "3 unread"
+updateSlack()
+assert(barArgs[3] == "label= 3" and barArgs[4] == "drawing=on")
+slackStatus = "unread"
+updateSlack()
+assert(barArgs[3] == "label=" and barArgs[4] == "drawing=on")
+print("SketchyBar Slack badge states passed")

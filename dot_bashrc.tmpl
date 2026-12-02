@@ -100,41 +100,6 @@ if ! shopt -oq posix; then
 {{- end }}
 fi
 
-{{- if .isAmiceWorkstation }}
-export SNOPT_PATH=git
-
-if [ -f "$HOME/mosek/mosek.lic" ]; then
-    export MOSEKLM_LICENSE_FILE="$HOME/mosek/mosek.lic"
-fi
-
-{{- if eq .chezmoi.os "linux" }}
-clion_script="$HOME/.local/share/JetBrains/Toolbox/apps/clion/bin/clion.sh"
-if [ -f "$clion_script" ]; then
-    alias clion="sh \"$clion_script\""
-fi
-unset clion_script
-
-if [ -d /opt/gurobi1203/linux64 ]; then
-    export GUROBI_HOME=/opt/gurobi1203/linux64
-fi
-if [ -f "$HOME/gurobi/gurobi.lic" ]; then
-    export GRB_LICENSE_FILE="$HOME/gurobi/gurobi.lic"
-fi
-if [ -d /usr/local/cuda/bin ]; then
-    path_prepend /usr/local/cuda/bin
-    export CUDA_PATH=/usr/local/cuda
-fi
-if [ -d /home/demo/gui-install/bin ]; then
-    path_prepend /home/demo/gui-install/bin
-    if [ -d /home/demo/gui-install/share/man ]; then
-        MANPATH="/home/demo/gui-install/share/man${MANPATH:+:$MANPATH}"
-        export MANPATH
-    fi
-fi
-export DEBUGINFOD_URLS=https://debuginfod.ubuntu.com
-{{- end }}
-{{- end }}
-
 path_prepend "$HOME/.juliaup/bin"
 path_prepend "${CARGO_HOME:-$HOME/.cargo}/bin"
 
@@ -145,11 +110,6 @@ fi
 if [ -s "$NVM_DIR/bash_completion" ]; then
     . "$NVM_DIR/bash_completion"
 fi
-
-{{- if .isAmiceWorkstation }}
-export OMP_CANCELLATION=true
-export OMP_PROC_BIND=true
-{{- end }}
 
 if [ -r "$HOME/.config/shell/common.sh" ]; then
     . "$HOME/.config/shell/common.sh"

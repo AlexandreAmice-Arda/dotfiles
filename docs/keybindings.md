@@ -106,7 +106,7 @@ tool's own configuration is authoritative for its internal bindings.
 
 Tmux and Herdr share these direct pane controls:
 
-- `Ctrl+H/J/K/L`: focus left/down/up/right. Foot and Ghostty map
+- `Ctrl+H/J/K/L`: focus left/down/up/right. Ghostty maps
   Ctrl+Backspace separately to erase the previous word.
 - `Ctrl+Alt+H/J/K/L` or `Ctrl+Alt+Arrow`: swap with the neighboring pane.
 - `Ctrl+Alt+B/V`: split side-by-side / top-to-bottom. Herdr calls these

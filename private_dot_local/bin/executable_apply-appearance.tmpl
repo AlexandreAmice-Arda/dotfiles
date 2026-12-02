@@ -48,7 +48,7 @@ def paths():
     return state, data
 
 
-def initialize(system):
+def initialize():
     state, data = paths()
     state.mkdir(parents=True, exist_ok=True)
     mood = saved(state / "mood", "midnight", MOODS)
@@ -56,21 +56,17 @@ def initialize(system):
     for name, value in (("mood", mood), ("opacity", opacity)):
         if not (state / name).exists():
             atomic_write(state / name, value + "\n")
-    for filename, content in opacity_configs(system, opacity).items():
-        include = state / filename
-        if not include.exists():
-            atomic_write(include, content)
+    include = state / "ghostty-opacity.conf"
+    if not include.exists():
+        atomic_write(include, ghostty_opacity_config(opacity))
     link = state / "wallpaper.png"
     if not link.exists() and not link.is_symlink():
         link.symlink_to(data / "solid.png" if mood == "solid" else data / "wallpapers" / (mood + ".png"))
     return state, data, mood, opacity
 
 
-def opacity_configs(system, opacity):
-    configs = {"ghostty-opacity.conf": "background-opacity = " + opacity + "\n"}
-    if system == "Linux":
-        configs["foot-opacity.ini"] = "[colors-dark]\nalpha=" + opacity + "\n"
-    return configs
+def ghostty_opacity_config(opacity):
+    return "background-opacity = " + opacity + "\n"
 
 
 def native_apply(system, landscape, portrait):
@@ -116,7 +112,7 @@ def main():
     system = platform.system()
     if system not in ("Linux", "Darwin"):
         parser.error("only Ubuntu and macOS are supported")
-    state, data, mood, opacity = initialize(system)
+    state, data, mood, opacity = initialize()
     if args.initialize:
         return
     mood, opacity = args.mood or mood, args.opacity or opacity
@@ -136,8 +132,7 @@ def main():
         native_apply(system, landscape, portrait)
     atomic_write(state / "mood", mood + "\n")
     atomic_write(state / "opacity", opacity + "\n")
-    for filename, content in opacity_configs(system, opacity).items():
-        atomic_write(state / filename, content)
+    atomic_write(state / "ghostty-opacity.conf", ghostty_opacity_config(opacity))
     link = state / "wallpaper.png"
     temporary = state / ".wallpaper-link"
     temporary.unlink(missing_ok=True)

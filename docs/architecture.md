@@ -43,8 +43,7 @@ Use the narrowest stable interface:
   Waybar's temperature probe is therefore
   `~/.local/libexec/waybar/desktop-temperature`.
 - `~/.config/sway/scripts` contains Sway session integration. `start-waybar`
-  remains here because it chooses a live output and builds session-specific
-  Waybar configuration.
+  starts Waybar with the managed configuration on all active outputs.
 
 Do not move scripts broadly merely for symmetry; ownership and call surface
 decide the location.
@@ -105,7 +104,7 @@ and project-language modules are intentionally omitted.
 ## Shared appearance
 
 `.chezmoidata.yaml` owns theme colors, including bright terminal colors and the
-subdued tmux text token. Foot, Ghostty, Starship, tmux, and Neovim render these
+subdued tmux text token. Ghostty, Starship, tmux, and Neovim render these
 tokens. Neovim explicitly uses `tokyonight-night`; Herdr retains its built-in
 `tokyo-night` approximation. GTK and macOS use native dark/purple styles rather
 than exact recoloring of system chrome. VS Code remains under Settings Sync.

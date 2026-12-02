@@ -220,3 +220,5 @@ ghosttyZoomOnScroll = hs.eventtap.new({scroll.types.scrollWheel}, function(event
 
     return true, scroll.newKeyEventSequence({"cmd"}, direction > 0 and "=" or "-")
 end):start()
+
+require("sketchybar")

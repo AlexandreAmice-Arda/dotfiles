@@ -61,9 +61,6 @@ workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
 
 Atuin credentials, encryption keys, and history are deliberately not deployed.
 
-Choose `portable` for an ordinary machine. Choose `amice-workstation` only on
-the original Ubuntu workstation.
-
 The Ubuntu installer updates the existing **Sway** login entry to use the
 portable launcher and removes the older Intel trial and dotfiles entries.
 Its launcher detects GPU drivers and connected monitors at each login. With
@@ -71,7 +68,7 @@ proprietary NVIDIA loaded, it passes `--unsupported-gpu` and orders DRM devices
 so a GPU with a connected monitor comes first, while retaining the other GPUs
 for additional displays. It prefers Intel/AMD only when a monitor is connected
 to them. An explicit `WLR_DRM_DEVICES` setting takes precedence. Other machines
-use Sway's normal GPU selection. No workstation profile is needed.
+use Sway's normal GPU selection.
 
 For an existing install, `./scripts/install --sway-session` updates only the
 launcher and login entry, without reinstalling software. It needs sudo for the
@@ -83,13 +80,10 @@ After changing the launcher, run `./scripts/install --sway-session` to update
 the root-owned login entry, then log out and back in. NVIDIA support remains
 experimental; configuration validation does not verify real display startup.
 
-Existing checkouts upgrading to this layout must run `chezmoi init` once to
-regenerate the derived `isAmiceWorkstation` config value before applying.
-
 ### macOS
 
 Install [Homebrew](https://brew.sh) first. If this is a new checkout, bootstrap
-chezmoi and GitHub access before initializing the portable profile:
+chezmoi and GitHub access before initializing chezmoi:
 
 ```sh
 brew install git gh chezmoi
@@ -157,8 +151,8 @@ Ghostty is the terminal on Linux and macOS. On Linux, `scripts/install-ghostty`
 installs the pinned, checksum-verified AppImage under `~/.local/opt/ghostty-1.3.1`,
 extracted so it does not require FUSE. `chezmoi apply` deploys its launcher,
 shared Tokyo Night settings, and application-menu entry. Linux uses the shared
-size 11 font; macOS retains size 15. Existing Foot installations and their
-managed settings remain available for rollback, but setup no longer builds Foot.
+size 11 font; macOS retains size 15. Chezmoi removes the old managed Foot
+config and generated opacity include on Ubuntu.
 
 Wofi keeps fuzzy application search. `scripts/install-wofi` builds pinned Wofi
 1.4.1 with its fuzzy ranking limit raised from 256 to 4096 bytes, so apps with
@@ -249,6 +243,16 @@ native window-manager adapters; both platforms use Ghostty. Ghostty's size 15
 on macOS versus size 11 on Linux, macOS clipboard handling, and system controls
 are intentional differences.
 
+SketchyBar spans the top edge when the native menu bar auto-hides. It shows
+clickable AeroSpace workspaces, a clock, battery, network, Bluetooth, volume,
+CPU, and RAM. Click CPU or RAM to open btop, or click Wi-Fi or Bluetooth to open
+the corresponding System Settings pane. Hammerspoon uses its Accessibility permission
+to show a message badge only when Slack's Dock icon reports unread activity.
+Reapply the AeroSpace config after changing the native menu bar's auto-hide
+setting so tiled windows fit the bar. JankyBorders adds a purple outline to the focused
+window on macOS 14 and later. After installing the Brewfile, `chezmoi apply`
+starts both tools as login services on supported versions of macOS.
+
 ## Validation
 
 Run the clean-room integration validator before committing:
@@ -258,9 +262,8 @@ cd "$(chezmoi source-path)"
 ./tests/validate-desktop
 ```
 
-It materializes portable Linux, workstation Linux, and portable macOS homes;
-checks profile and platform boundaries; parses rendered configuration; and
-runs native validators and ShellCheck when available.
+It materializes Linux and macOS homes, checks platform boundaries, parses
+rendered configuration, and runs native validators and ShellCheck when available.
 
 ## Daily controls
 
@@ -291,7 +294,7 @@ appearance permissions and reload requirements.
 
 - [Local changes and upstream workflow](docs/local-changes.md)
 - [Architecture](docs/architecture.md)
-- [Profiles and portability](docs/profiles.md)
+- [Portability](docs/profiles.md)
 - [Keybinding conventions](docs/keybindings.md)
 - [Herdr agent workspaces](docs/herdr.md)
 - [Wallpaper assets and provenance](docs/wallpapers.md)

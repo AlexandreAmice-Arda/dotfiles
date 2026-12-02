@@ -1,7 +1,9 @@
 tap "nikitabobko/tap"
+tap "FelixKratz/formulae"
 
 brew "chezmoi"
 brew "atuin"
+brew "btop"
 brew "fd"
 brew "fzf"
 brew "gh"
@@ -15,6 +17,10 @@ brew "starship"
 brew "tmux"
 brew "tree-sitter-cli"
 brew "zoxide"
+brew "FelixKratz/formulae/sketchybar"
+if MacOS.version >= :sonoma
+  brew "FelixKratz/formulae/borders"
+end
 
 cask "nikitabobko/tap/aerospace"
 cask "ghostty"

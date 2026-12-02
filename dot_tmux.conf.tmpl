@@ -22,9 +22,8 @@ set -s escape-time 10
 
 # Declare true color and OSC 8 hyperlinks explicitly for tmux 3.4.
 set -as terminal-features ',xterm-ghostty:RGB:hyperlinks'
-set -as terminal-features ',foot*:RGB:hyperlinks'
 
-# Focus panes directly, without the tmux prefix. Foot and Ghostty map
+# Focus panes directly, without the tmux prefix. Ghostty maps
 # Ctrl-Backspace to Ctrl-W separately, leaving Ctrl-H available for focus.
 unbind-key -n C-Left
 unbind-key -n C-Down

@@ -27,8 +27,6 @@ tests/**
 
 # Ubuntu Sway target.
 {{- if ne .chezmoi.os "linux" }}
-.config/foot
-.config/foot/**
 .config/gtklock
 .config/gtklock/**
 .config/sway
@@ -79,6 +77,10 @@ tests/**
 .local/bin/desktop-commands
 .config/aerospace
 .config/aerospace/**
+.config/borders
+.config/borders/**
+.config/sketchybar
+.config/sketchybar/**
 .hammerspoon
 .hammerspoon/**
 Library

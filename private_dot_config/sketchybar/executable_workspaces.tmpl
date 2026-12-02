@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if ! workspaces=$(aerospace list-workspaces --all --format \
+    '%{workspace} %{monitor-appkit-nsscreen-screens-id} %{workspace-is-focused} %{workspace-is-visible}' 2>/dev/null); then
+    exit 0
+fi
+
+# Use the AppKit screen index, which SketchyBar also uses for display association.
+args=()
+while read -r workspace display focused visible; do
+    case "$workspace" in
+        {{ range $index, $workspace := .desktop.workspaces }}{{ if $index }}|{{ end }}{{ $workspace.name }}{{ end }}) ;;
+        *) continue ;;
+    esac
+    [[ $display =~ ^[1-9][0-9]*$ ]] || continue
+    label=0xff{{ .desktop.theme.muted }}
+    background=off
+    fill=0xff{{ .desktop.theme.surface_alt }}
+    if [[ $focused == true ]]; then
+        label=0xff{{ .desktop.theme.background }}
+        background=on
+        fill=0xff{{ .desktop.theme.purple }}
+    elif [[ $visible == true ]]; then
+        label=0xff{{ .desktop.theme.foreground }}
+        background=on
+    fi
+    args+=(--set "workspace.$workspace" "display=$display" "label.color=$label"
+        "background.color=$fill" "background.drawing=$background")
+done <<< "$workspaces"
+if (( ${#args[@]} )); then
+    sketchybar "${args[@]}"
+fi

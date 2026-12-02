@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+config_dir=$(dirname "$0")
+printf -v refresh '%q' "$config_dir/workspaces"
+printf -v status '%q' "$config_dir/status"
+
+# With topmost off, SketchyBar sits below the visible native menu bar.
+sketchybar --bar position=top display=all height={{ .desktop.layout.macos_bar_height }} \
+    margin=0 y_offset=0 corner_radius=0 padding_left=14 padding_right=18 \
+    color=0xf2{{ .desktop.theme.background }} border_width=0 notch_width=208 \
+    font_smoothing=on shadow=off topmost=off \
+    --default icon.drawing=off padding_left=4 padding_right=4 \
+    label.font='{{ .desktop.fonts.terminal }}:Medium:12.0' label.color=0xff{{ .desktop.theme.foreground }} \
+    --add event aerospace_workspace_change
+
+{{ range .desktop.workspaces -}}
+sketchybar --add item workspace.{{ .name }} left --set workspace.{{ .name }} \
+    label={{ .name }} label.padding_left=7 label.padding_right=7 \
+    background.height=20 background.corner_radius=5 background.drawing=off \
+    click_script='PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin aerospace workspace {{ .name }}'
+{{ end -}}
+
+# SketchyBar evaluates the clock command on each refresh.
+# shellcheck disable=SC2016
+sketchybar --add item clock e --set clock \
+    "label=$(date '+%a · %H:%M')" label.padding_left=12 label.padding_right=12 update_freq=15 \
+    background.drawing=on background.height=19 background.corner_radius=6 background.color=0xff{{ .desktop.theme.surface }} \
+    script='PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin sketchybar --set clock "label=$(date "+%a · %H:%M")"' \
+    --add item slack e --set slack drawing=off label.color=0xff{{ .desktop.theme.pink }} \
+    click_script='/usr/bin/open -a Slack' \
+    --add item battery right --set battery drawing=off label.padding_right=9 script="$status battery" update_freq=30 \
+    --subscribe battery power_source_change system_woke \
+    --add item volume right --set volume label.color=0xff{{ .desktop.theme.foreground_alt }} label.padding_left=9 label.padding_right=9 \
+    script="$status volume" update_freq=30 --subscribe volume volume_change system_woke \
+    --add item network right --set network label.color=0xff{{ .desktop.theme.foreground_alt }} label.padding_left=9 label.padding_right=9 \
+    script="$status network" update_freq=30 click_script='/usr/bin/open x-apple.systempreferences:com.apple.wifi-settings-extension' \
+    --subscribe network system_woke \
+    --add item bluetooth right --set bluetooth label.padding_left=9 label.padding_right=9 \
+    script="$status bluetooth" update_freq=30 click_script='/usr/bin/open x-apple.systempreferences:com.apple.BluetoothSettings' \
+    --subscribe bluetooth system_woke \
+    --add bracket connectivity bluetooth network volume battery --set connectivity \
+    background.drawing=on background.height=19 background.corner_radius=6 background.color=0xff{{ .desktop.theme.surface }} \
+    --add item status_spacer right --set status_spacer width=12 padding_left=0 padding_right=0 label.drawing=off \
+    --add item memory right --set memory label.color=0xff{{ .desktop.theme.foreground_alt }} label.padding_left=8 label.padding_right=10 \
+    script="$status memory" update_freq=10 click_script="$status monitor" \
+    --add item cpu right --set cpu label.color=0xff{{ .desktop.theme.foreground_alt }} label.padding_left=10 label.padding_right=8 \
+    script="$status cpu" update_freq=10 click_script="$status monitor" \
+    --add bracket resources cpu memory --set resources \
+    background.drawing=on background.height=19 background.corner_radius=6 background.color=0xff{{ .desktop.theme.surface }} \
+    --add item workspace_refresh left --set workspace_refresh drawing=off script="$refresh" update_freq=10 \
+    --subscribe workspace_refresh aerospace_workspace_change display_change system_woke \
+    --add item layout_refresh left --set layout_refresh drawing=off script="$status layout" update_freq=10 \
+    --subscribe layout_refresh display_change system_woke
+
+sketchybar --update

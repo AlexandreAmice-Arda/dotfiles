@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec "$HOME/.local/bin/waybar" --config "$HOME/.config/waybar/config.json" --style "$HOME/.config/waybar/style.css"

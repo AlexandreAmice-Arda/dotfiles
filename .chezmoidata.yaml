@@ -16,6 +16,7 @@ desktop:
   layout:
     gaps_inner: 6
     gaps_outer: 3
+    macos_bar_height: 27
     terminal_font_size: 11
     terminal_padding_x: 12
     terminal_padding_y: 10
@@ -76,8 +77,3 @@ desktop:
       key: "9"
     - name: "10"
       key: "0"
-  profiles:
-    amice_workstation:
-      primary_output_serials:
-        - "PH5NY1BH326L"
-        - "6N45XC3"

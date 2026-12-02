@@ -14,17 +14,18 @@ window-padding-balance = true
 config-file = ?{{ .chezmoi.homeDir }}/.local/state/tokyo-night/ghostty-opacity.conf
 background-blur = false
 unfocused-split-opacity = 1
+confirm-close-surface = false
 
 {{ if eq .chezmoi.os "darwin" -}}
 # Hide the macOS terminal title bar.
 macos-titlebar-style = hidden
 macos-option-as-alt = true
 {{ else -}}
-# Let Sway supply window decorations, matching Foot.
+# Let Sway supply window decorations.
 gtk-titlebar = false
 {{ end }}
 
-# Keep Ctrl-Backspace consistent with Foot and readline shells.
+# Send the readline shortcut for erasing the previous word.
 keybind = ctrl+backspace=text:\x17
 keybind = ctrl+shift+v=paste_from_clipboard
 # Match Ghostty's Option+Arrow word navigation in terminal applications.
@@ -43,7 +44,7 @@ foreground = {{ .desktop.theme.foreground }}
 selection-foreground = {{ .desktop.theme.background }}
 selection-background = {{ .desktop.theme.blue }}
 
-# Match Foot's blinking beam and default foreground cursor color.
+# Use a blinking beam in the foreground color.
 cursor-style = bar
 cursor-style-blink = true
 cursor-color = {{ .desktop.theme.foreground }}
