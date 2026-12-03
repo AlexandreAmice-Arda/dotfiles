@@ -2,12 +2,8 @@
 set -eu
 
 {{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
-# Keep the display-specific lock until swaylock and its authentication helper exit.
-exec flock --no-fork --nonblock --conflict-exit-code 0 \
-    "$XDG_RUNTIME_DIR/lock-desktop.${WAYLAND_DISPLAY##*/}.lock" \
-    /usr/bin/swaylock --daemonize --ignore-empty-password \
-    --color {{ .desktop.theme.background }} --indicator-idle-visible --ring-color {{ .desktop.theme.blue }} \
-    --inside-color {{ .desktop.theme.surface }} --key-hl-color {{ .desktop.theme.green }}
+unit=$(systemd-escape --template=sway-lock@.service -- "$WAYLAND_DISPLAY")
+exec systemctl --user start "$unit"
 {{ else -}}
 if pgrep -u "$(id -u)" -x gtklock >/dev/null 2>&1; then
     exit 0

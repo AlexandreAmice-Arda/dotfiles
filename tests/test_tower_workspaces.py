@@ -32,12 +32,15 @@ class TowerWorkspaceTests(unittest.TestCase):
                     env={**os.environ, "HOME": tmp, "XDG_RUNTIME_DIR": tmp},
                 ).strip())
             self.assertEqual(run_bar(), home / ".config/waybar/config.json")
+            base = home / ".config/waybar/config.json"
+            base.parent.mkdir(parents=True)
+            base.write_text(json.dumps({"modules-left": ["clock", "sway/workspaces", "tray"]}))
             rules = home / ".local/state/sway/workspace-outputs.conf"
             rules.parent.mkdir(parents=True)
             rules.write_text('workspace "10" output "DP-7"\nworkspace "2" output "DP-7"\n')
             assigned, fallback = json.loads(run_bar().read_text())
             self.assertEqual(assigned["modules-left"], [
-                "custom/hub", "custom/workspace#2", "custom/workspace#10", "sway/mode",
+                "clock", "custom/workspace#2", "custom/workspace#10", "tray",
             ])
             self.assertEqual(assigned["output"], "DP-7")
             self.assertEqual(fallback["output"], ["!DP-7", "*"])

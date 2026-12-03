@@ -4,6 +4,7 @@ import os
 import shlex
 from collections import defaultdict
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 home = Path.home()
 base = home / ".config/waybar/config.json"
@@ -19,9 +20,10 @@ if rules.exists():
                 assigned[connector].append(int(number))
 
 if assigned:
+    base_modules = json.loads(base.read_text())["modules-left"]
     bars = []
     for connector, numbers in assigned.items():
-        modules = ["custom/hub"]
+        modules = []
         bar = {"output": connector, "include": [str(base)]}
         for number in sorted(numbers):
             module = f"custom/workspace#{number}"
@@ -32,10 +34,15 @@ if assigned:
                 "on-click": f"swaymsg 'workspace number {number}'",
                 "restart-interval": 2, "exec-on-event": False,
             }
-        bar["modules-left"] = [*modules, "sway/mode"]
+        bar["modules-left"] = [
+            replacement for name in base_modules
+            for replacement in (modules if name == "sway/workspaces" else [name])
+        ]
         bars.append(bar)
     bars.append({"output": [*(f"!{name}" for name in assigned), "*"], "include": [str(base)]})
     config = Path(os.environ["XDG_RUNTIME_DIR"]) / "waybar-workspaces.json"
-    config.write_text(json.dumps(bars))
+    with NamedTemporaryFile(mode="w", dir=config.parent, delete=False) as tmp:
+        json.dump(bars, tmp)
+    os.replace(tmp.name, config)
 
 print(config)
