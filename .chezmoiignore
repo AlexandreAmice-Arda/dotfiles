@@ -75,6 +75,8 @@ tests/**
 {{- if ne .chezmoi.os "darwin" }}
 20_macos_dock.sh
 .local/bin/desktop-commands
+.local/libexec/aerospace
+.local/libexec/aerospace/**
 .config/aerospace
 .config/aerospace/**
 .config/borders

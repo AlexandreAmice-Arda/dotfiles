@@ -23,6 +23,7 @@ if MacOS.version >= :sonoma
 end
 
 cask "nikitabobko/tap/aerospace"
+cask "betterdisplay"
 cask "ghostty"
 cask "cloudflare-warp"
 cask "hammerspoon"

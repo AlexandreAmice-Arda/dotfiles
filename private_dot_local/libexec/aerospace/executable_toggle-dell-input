@@ -1,0 +1,20 @@
+#!/bin/sh
+
+state_dir="$HOME/Library/Caches/aerospace-dell-input"
+mkdir -p "$state_dir" || exit 1
+exec 9>>"$state_dir/lock"
+/usr/bin/lockf -s -t 0 9 || exit 0
+
+# Alternate between Ubuntu (DisplayPort-1) and the Mac (USB-C).
+target=15
+if [ -f "$state_dir/last-target" ] && [ "$(cat "$state_dir/last-target")" = 15 ]; then
+    target=27
+fi
+
+if /Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay set -productNameLike=U3824DW -vcp=inputSelect "-ddc=$target"; then
+    printf '%s\n' "$target" >"$state_dir/last-target.tmp" &&
+        mv -f "$state_dir/last-target.tmp" "$state_dir/last-target"
+else
+    /usr/bin/osascript -e 'display notification "BetterDisplay could not send the input switch to the Dell U3824DW." with title "Dell input switch failed"'
+    exit 1
+fi
