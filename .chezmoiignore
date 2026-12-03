@@ -55,7 +55,7 @@ tests/**
 .local/bin/session-action
 .local/bin/start-sway
 .local/bin/suspend-if-on-battery
-.local/libexec/waybar/desktop-temperature
+.local/libexec/waybar/**
 .local/bin/swaync
 .local/bin/swaync-client
 .local/bin/waybar

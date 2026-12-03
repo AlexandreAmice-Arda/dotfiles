@@ -1,0 +1,4 @@
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+assign [app_id="^google-chrome$"] workspace number 4
+assign [class="(?i)^google-chrome$"] workspace number 4
+{{ end -}}

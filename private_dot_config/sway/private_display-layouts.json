@@ -159,6 +159,182 @@
         "9": "connector:eDP-1:Sharp Corporation 0x1518"
       }
     },
+    "monitors-5030bd0bc45fe430": {
+      "label": "Saved layout",
+      "monitors": [
+        "description:Dell Inc. DELL U2723QE 8JXN0P3",
+        "description:Dell Inc. DELL U3824DW FL067B4"
+      ],
+      "outputs": [
+        {
+          "adaptive_sync": false,
+          "connector": "DP-1",
+          "description": "Dell Inc. DELL U3824DW FL067B4",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL U3824DW FL067B4",
+          "mode": "3840x1600@59.994Hz",
+          "position": [
+            1440,
+            214
+          ],
+          "scale": 1.0,
+          "scale_filter": "nearest",
+          "transform": "normal"
+        },
+        {
+          "adaptive_sync": false,
+          "connector": "DP-4",
+          "description": "Dell Inc. DELL U2723QE 8JXN0P3",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL U2723QE 8JXN0P3",
+          "mode": "3840x2160@59.997Hz",
+          "position": [
+            5280,
+            0
+          ],
+          "scale": 1.5,
+          "scale_filter": "nearest",
+          "transform": "90"
+        }
+      ],
+      "workspaces": {
+        "1": "description:Dell Inc. DELL U3824DW FL067B4",
+        "10": "description:Dell Inc. DELL U2723QE 8JXN0P3",
+        "2": "description:Dell Inc. DELL U3824DW FL067B4",
+        "3": "description:Dell Inc. DELL U3824DW FL067B4",
+        "4": "description:Dell Inc. DELL U3824DW FL067B4",
+        "5": "description:Dell Inc. DELL U3824DW FL067B4",
+        "6": "description:Dell Inc. DELL U3824DW FL067B4",
+        "7": "description:Dell Inc. DELL U3824DW FL067B4",
+        "8": "description:Dell Inc. DELL U3824DW FL067B4",
+        "9": "description:Dell Inc. DELL U3824DW FL067B4"
+      }
+    },
+    "monitors-64135e47d7050f18": {
+      "label": "Saved layout",
+      "monitors": [
+        "description:Dell Inc. DELL S2725DC C4Z1BG4",
+        "description:Dell Inc. DELL U3824DW FL067B4"
+      ],
+      "outputs": [
+        {
+          "adaptive_sync": false,
+          "connector": "DP-3",
+          "description": "Dell Inc. DELL S2725DC C4Z1BG4",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL S2725DC C4Z1BG4",
+          "mode": "2560x1440@59.951Hz",
+          "position": [
+            0,
+            0
+          ],
+          "scale": 1.0,
+          "scale_filter": "nearest",
+          "transform": "270"
+        },
+        {
+          "adaptive_sync": false,
+          "connector": "DP-1",
+          "description": "Dell Inc. DELL U3824DW FL067B4",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL U3824DW FL067B4",
+          "mode": "3840x1600@59.994Hz",
+          "position": [
+            1440,
+            214
+          ],
+          "scale": 1.0,
+          "scale_filter": "nearest",
+          "transform": "normal"
+        }
+      ],
+      "workspaces": {
+        "1": "description:Dell Inc. DELL U3824DW FL067B4",
+        "10": "description:Dell Inc. DELL S2725DC C4Z1BG4",
+        "2": "description:Dell Inc. DELL U3824DW FL067B4",
+        "3": "description:Dell Inc. DELL U3824DW FL067B4",
+        "4": "description:Dell Inc. DELL U3824DW FL067B4",
+        "5": "description:Dell Inc. DELL U3824DW FL067B4",
+        "6": "description:Dell Inc. DELL U3824DW FL067B4",
+        "7": "description:Dell Inc. DELL U3824DW FL067B4",
+        "8": "description:Dell Inc. DELL S2725DC C4Z1BG4",
+        "9": "description:Dell Inc. DELL S2725DC C4Z1BG4"
+      }
+    },
+    "monitors-c17f78d8535cedb3": {
+      "label": "Saved layout",
+      "monitors": [
+        "description:Dell Inc. DELL S2725DC C4Z1BG4",
+        "description:Dell Inc. DELL U2723QE 8JXN0P3",
+        "description:Dell Inc. DELL U3824DW FL067B4"
+      ],
+      "outputs": [
+        {
+          "adaptive_sync": false,
+          "connector": "DP-1",
+          "description": "Dell Inc. DELL U3824DW FL067B4",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL U3824DW FL067B4",
+          "mode": "3840x1600@59.994Hz",
+          "position": [
+            1440,
+            214
+          ],
+          "scale": 1.0,
+          "scale_filter": "nearest",
+          "transform": "normal"
+        },
+        {
+          "adaptive_sync": false,
+          "connector": "DP-4",
+          "description": "Dell Inc. DELL U2723QE 8JXN0P3",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL U2723QE 8JXN0P3",
+          "mode": "3840x2160@59.997Hz",
+          "position": [
+            5280,
+            0
+          ],
+          "scale": 1.5,
+          "scale_filter": "nearest",
+          "transform": "90"
+        },
+        {
+          "adaptive_sync": false,
+          "connector": "DP-3",
+          "description": "Dell Inc. DELL S2725DC C4Z1BG4",
+          "dpms": true,
+          "enabled": true,
+          "identity": "description:Dell Inc. DELL S2725DC C4Z1BG4",
+          "mode": "2560x1440@59.951Hz",
+          "position": [
+            0,
+            0
+          ],
+          "scale": 1.0,
+          "scale_filter": "nearest",
+          "transform": "270"
+        }
+      ],
+      "workspaces": {
+        "1": "description:Dell Inc. DELL U3824DW FL067B4",
+        "10": "description:Dell Inc. DELL U2723QE 8JXN0P3",
+        "2": "description:Dell Inc. DELL U3824DW FL067B4",
+        "3": "description:Dell Inc. DELL U3824DW FL067B4",
+        "4": "description:Dell Inc. DELL U3824DW FL067B4",
+        "5": "description:Dell Inc. DELL U3824DW FL067B4",
+        "6": "description:Dell Inc. DELL U3824DW FL067B4",
+        "7": "description:Dell Inc. DELL U3824DW FL067B4",
+        "8": "description:Dell Inc. DELL U3824DW FL067B4",
+        "9": "description:Dell Inc. DELL S2725DC C4Z1BG4"
+      }
+    },
     "office": {
       "label": "Office",
       "monitors": [

@@ -25,6 +25,7 @@ unzip
 fzf
 zoxide
 gtklock
+swaylock
 brightnessctl
 wofi
 jq

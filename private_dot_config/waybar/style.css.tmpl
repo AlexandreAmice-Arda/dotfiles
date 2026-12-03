@@ -43,10 +43,12 @@ button:hover { background: @tn_surface_alt; color: white; }
 #custom-hub:hover { color: @tn_background; background: @tn_cyan; }
 
 #workspaces { margin: 3px 0; }
+#custom-workspace { color: @tn_foreground; border-radius: 8px; margin: 2px; padding: 0 7px; min-width: 16px; }
+#custom-workspace.empty { color: @tn_muted; }
 #workspaces button { color: @tn_muted; margin: 0 2px; padding: 0 7px; min-width: 16px; }
-#workspaces button.visible { color: @tn_purple; background: alpha(@tn_purple, 0.12); }
-#workspaces button.focused { color: @tn_background; background: @tn_blue; }
-#workspaces button.urgent { color: @tn_background; background: @tn_pink; }
+#custom-workspace.visible, #workspaces button.visible { color: @tn_purple; background: alpha(@tn_purple, 0.12); }
+#custom-workspace.focused, #workspaces button.focused { color: @tn_background; background: @tn_blue; }
+#custom-workspace.urgent, #workspaces button.urgent { color: @tn_background; background: @tn_pink; }
 
 #mode {
   color: @tn_yellow;

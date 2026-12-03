@@ -13,7 +13,16 @@ for_window [class="(?i)^warp-taskbar$"] floating disable
 assign [app_id="^slack$"] workspace number $ws10
 assign [class="(?i)^slack$"] workspace number $ws10
 
-# Persistent terminals use workspace 9; plain ghostty.current windows stay
-# in the focused workspace.
-assign [app_id="^com\.mitchellh\.ghostty$"] workspace number $ws9
-assign [class="^com\.mitchellh\.ghostty$"] workspace number $ws9
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+assign [app_id="(?i)^(rviz2?|meshcat)$"] workspace number 9
+assign [class="(?i)^(rviz2?|meshcat)$"] workspace number 9
+set $terminal_workspace 8
+assign [app_id="^foot$"] workspace number $terminal_workspace
+assign [class="(?i)^foot$"] workspace number $terminal_workspace
+{{ else -}}
+set $terminal_workspace 9
+{{ end -}}
+
+# Plain ghostty.current windows stay on the focused workspace.
+assign [app_id="^com\.mitchellh\.ghostty$"] workspace number $terminal_workspace
+assign [class="^com\.mitchellh\.ghostty$"] workspace number $terminal_workspace
