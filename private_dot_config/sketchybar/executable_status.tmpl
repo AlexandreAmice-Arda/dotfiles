@@ -104,6 +104,12 @@ JXA
         fi
         sketchybar --bar "notch_display_height=$height" "notch_width=$width"
         ;;
+    mode)
+        mode=$(aerospace list-modes --current 2>/dev/null) || mode=
+        drawing=off
+        if [[ $mode == resize ]]; then drawing=on; fi
+        sketchybar --set resize "drawing=$drawing"
+        ;;
     monitor)
         btop=$(command -v btop) || exit 0
         open -na Ghostty --args -e "$btop"

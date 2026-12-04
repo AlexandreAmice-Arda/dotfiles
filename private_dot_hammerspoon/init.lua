@@ -222,3 +222,4 @@ ghosttyZoomOnScroll = hs.eventtap.new({scroll.types.scrollWheel}, function(event
 end):start()
 
 require("sketchybar")
+hs.shutdownCallback = require("workspace-session")

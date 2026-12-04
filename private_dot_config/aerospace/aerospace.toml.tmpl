@@ -8,6 +8,9 @@ exec-on-workspace-change = [
     '/bin/sh', '-c',
     'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; if command -v sketchybar >/dev/null; then sketchybar --trigger aerospace_workspace_change; fi',
 ]
+on-mode-changed = [
+    'exec-and-forget PATH=/opt/homebrew/bin:/usr/local/bin:$PATH sketchybar --trigger aerospace_mode_change',
+]
 after-startup-command = [
     'exec-and-forget open -a Slack',
 ]
