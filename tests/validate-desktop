@@ -594,6 +594,49 @@ assert resolve('ctrl+y', textInputFocus=True)['command'] == 'redo'
 assert resolve('ctrl+s')['command'] == 'workbench.action.files.save'
 SHORTCUTS
 ok 'VS Code editor and terminal shortcut separation'
+workspace_updates=$(
+    # The rendered refresh script calls these stubs when sourced below.
+    # shellcheck disable=SC2329
+    aerospace() {
+        case "$1" in
+            list-workspaces) cat <<'WORKSPACES'
+[
+  {"workspace":"1","monitor-appkit-nsscreen-screens-id":1,"workspace-is-focused":true,"workspace-is-visible":true},
+  {"workspace":"2","monitor-appkit-nsscreen-screens-id":2,"workspace-is-focused":false,"workspace-is-visible":true},
+  {"workspace":"3","monitor-appkit-nsscreen-screens-id":1,"workspace-is-focused":false,"workspace-is-visible":false}
+]
+WORKSPACES
+                ;;
+            list-windows) cat <<'WINDOWS'
+[
+  {"workspace":"1","app-bundle-id":"com.microsoft.VSCode","app-name":"Code"},
+  {"workspace":"1","app-bundle-id":"com.microsoft.VSCode","app-name":"Code"},
+  {"workspace":"2","app-bundle-id":"com.google.Chrome","app-name":"Google Chrome"},
+  {"workspace":"2","app-bundle-id":"com.mitchellh.ghostty","app-name":"Ghostty"}
+]
+WINDOWS
+                ;;
+            *) return 1 ;;
+        esac
+    }
+    # shellcheck disable=SC2329
+    sketchybar() { printf '%s\n' "$@"; }
+    # shellcheck disable=SC1091
+    source "$mac_portable/.config/sketchybar/workspaces"
+)
+printf '%s\n' "$workspace_updates" | python3 -c '
+import sys
+
+items = {}
+for chunk in sys.stdin.read().split("--set\n")[1:]:
+    name, *fields = chunk.splitlines()
+    items[name] = dict(field.split("=", 1) for field in fields)
+one, two, three = (items[f"workspace.{n}"] for n in (1, 2, 3))
+assert (one["label"], one["icon"], one["icon.drawing"]) == ("1 VS Code", "••", "on")
+assert (two["label"], two["icon"], two["display"]) == ("2", "••", "2")
+assert (three["label"], three["icon"], three["icon.drawing"], three["label.y_offset"]) == ("3", "", "off", "0")
+'
+ok 'SketchyBar workspace app names and window counts'
 if command -v luajit >/dev/null 2>&1; then
     (cd "$source_root" && luajit tests/validate-hammerspoon.lua)
 elif command -v lua >/dev/null 2>&1; then

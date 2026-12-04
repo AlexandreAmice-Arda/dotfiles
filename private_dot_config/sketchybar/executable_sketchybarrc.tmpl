@@ -18,9 +18,9 @@ sketchybar --bar position=top display=all height={{ .desktop.layout.macos_bar_he
 
 {{ range .desktop.workspaces -}}
 sketchybar --add item workspace.{{ .name }} left --set workspace.{{ .name }} \
-    label={{ .name }} label.padding_left=7 label.padding_right=7 label.y_offset=2 \
-    icon='•' icon.font='{{ $.desktop.fonts.terminal }}:Bold:10.0' icon.width=0 icon.y_offset=-8 \
-    icon.padding_left={{ if eq .name "10" }}10{{ else }}7{{ end }} icon.padding_right=0 \
+    label={{ .name }} label.padding_left=7 label.padding_right=7 \
+    icon.font='{{ $.desktop.fonts.terminal }}:Bold:8.0' icon.width=0 icon.y_offset=-6 \
+    icon.padding_left=7 icon.padding_right=0 \
     background.height=20 background.corner_radius=5 background.drawing=off \
     click_script='PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin aerospace workspace {{ .name }}'
 {{ end -}}
@@ -57,8 +57,8 @@ sketchybar --add item clock e --set clock \
     background.drawing=on background.height=19 background.corner_radius=5 background.color=0xff{{ .desktop.theme.yellow }} \
     script="$status mode" update_freq=10 \
     --subscribe resize aerospace_mode_change \
-    --add item workspace_refresh left --set workspace_refresh drawing=off script="$refresh" update_freq=10 \
-    --subscribe workspace_refresh aerospace_workspace_change display_change system_woke \
+    --add item workspace_refresh left --set workspace_refresh drawing=off script="$refresh" update_freq=3 \
+    --subscribe workspace_refresh aerospace_workspace_change front_app_switched display_change system_woke \
     --add item layout_refresh left --set layout_refresh drawing=off script="$status layout" update_freq=10 \
     --subscribe layout_refresh display_change system_woke
 
