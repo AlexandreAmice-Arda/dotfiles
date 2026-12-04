@@ -1,0 +1,104 @@
+#!/usr/bin/python3
+"""Exercise the three-output tower profile and unplug using only headless outputs."""
+import json
+import os
+from pathlib import Path
+import select
+import shutil
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def wait_for(predicate):
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"Timed out waiting for {predicate}")
+
+
+def exercise(home, sway):
+    runtime = home / "runtime"
+    runtime.mkdir(mode=0o700)
+    env = {
+        "HOME": str(home), "PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": str(runtime),
+        "WLR_BACKENDS": "headless", "WLR_HEADLESS_OUTPUTS": "3", "WLR_RENDERER": "pixman",
+        "WLR_LIBINPUT_NO_DEVICES": "1", "DISPLAY_LAYOUTS_NO_SYNC": "1",
+        "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/unused-bus",
+        "RUNTIME_DIRECTORY": str(home / "indicators"),
+    }
+    Path(env["RUNTIME_DIRECTORY"]).mkdir()
+    helper = home / ".local/bin/display-layouts"
+    helper.parent.mkdir(parents=True)
+    shutil.copy(ROOT / "private_dot_local/bin/executable_display-layouts", helper)
+    helper.chmod(0o755)
+    rules = home / ".local/state/sway/workspace-outputs.conf"
+    rules.parent.mkdir(parents=True)
+    rules.touch()
+    config = home / "sway.conf"
+    config.write_text(f'xwayland disable\ninclude "{rules}"\n')
+    base = home / ".config/waybar/config.json"
+    base.parent.mkdir(parents=True)
+    base.write_text('{"modules-left":["sway/workspaces"]}')
+    hook = home / ".config/sway/scripts/output-profile-applied"
+    hook.parent.mkdir(parents=True)
+    hook.write_text('#!/bin/sh\necho "$1" >> "$HOME/hooks"\n')
+    hook.chmod(0o755)
+    generator = ROOT / "private_dot_local/libexec/waybar/executable_workspace-bar-config"
+    server = subprocess.Popen([sway, "--unsupported-gpu", "-c", config], env=env)
+    children = []
+    try:
+        wait_for(lambda: list(runtime.glob("sway-ipc.*.sock")))
+        env["SWAYSOCK"] = str(next(runtime.glob("sway-ipc.*.sock")))
+        def run(*args):
+            return subprocess.check_output(args, env=env, text=True).strip()
+
+        outputs = sorted(o["name"] for o in json.loads(run("swaymsg", "-rt", "get_outputs")))
+        center, left, right = outputs
+        run(helper, "save")
+        state = home / ".config/sway/display-layouts.json"
+        data = json.loads(state.read_text())
+        profile, = data["profiles"].values()
+        identities = {o["connector"]: o["identity"] for o in profile["outputs"]}
+        profile["workspaces"] = {str(n): identities[center if n < 9 else left if n == 9 else right]
+                                 for n in range(1, 11)}
+        state.write_text(json.dumps(data))
+        children.append(subprocess.Popen([helper, "daemon"], env=env))
+        wait_for(lambda: (home / "hooks").exists())
+        bars = json.loads(Path(run("/usr/bin/python3", generator)).read_text())
+        assert any(bar["output"] == center and len(bar["modules-left"]) == 8 for bar in bars)
+        producer = ROOT / "private_dot_local/libexec/waybar/executable_workspace-indicator"
+        children.append(subprocess.Popen(["/usr/bin/python3", producer], env=env))
+        status = home / "indicators/7"
+        wait_for(status.exists)
+        reader = subprocess.Popen(["tail", "-n", "1", "-F", status], env=env,
+                                  stdout=subprocess.PIPE, text=True)
+        children.append(reader)
+        assert json.loads(reader.stdout.readline())["class"] == "empty"
+        run("swaymsg", "workspace number 7")
+
+        assert select.select([reader.stdout], [], [], 4)[0]
+        assert json.loads(reader.stdout.readline())["class"] == "focused"
+        run("swaymsg", f"output {center} unplug")
+        wait_for(lambda: not any(line.startswith("workspace ") for line in rules.read_text().splitlines()))
+        assert run("/usr/bin/python3", generator) == str(base)
+        assert len(json.loads(run("swaymsg", "-rt", "get_outputs"))) == 2
+        run("swaymsg", f"focus output {left}; workspace number 31; focus output {right}; workspace number 9")
+        ws = next(w for w in json.loads(run("swaymsg", "-rt", "get_workspaces")) if w["name"] == "9")
+        assert ws["output"] == right, ws
+        print("Verified indicator updates, three-to-two output fallback and empty workspace recreation.")
+    finally:
+        for proc in reversed(children):
+            proc.terminate()
+            proc.wait(timeout=5)
+        server.terminate()
+        server.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        exercise(Path(tmp), os.environ.get("SWAY_BINARY") or shutil.which("sway"))

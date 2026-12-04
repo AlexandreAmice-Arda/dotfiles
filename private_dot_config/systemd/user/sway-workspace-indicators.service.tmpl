@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+[Unit]
+Description=Publish workspace window counts for Waybar
+PartOf=sway-session.target
+After=sway-session.target
+
+[Service]
+ExecStart=%h/.local/libexec/waybar/workspace-indicator
+RuntimeDirectory=waybar-indicators
+Restart=always
+RestartSec=1
+{{ end -}}

@@ -2,7 +2,8 @@
 """Stream a clickable workspace button's label to Waybar."""
 import html
 import json
-import sys
+import os
+from pathlib import Path
 
 
 APP_NAMES = {
@@ -37,8 +38,7 @@ def indicator(number, names, state):
     }
 
 
-def workspace_indicator(tree, number):
-    workspace = next((ws for ws in tree.workspaces() if ws.num == number), None)
+def workspace_indicator(workspace, number):
     if workspace is None:
         return indicator(number, [], "empty")
 
@@ -57,18 +57,22 @@ def workspace_indicator(tree, number):
     return indicator(number, names, state)
 
 
-def main(number):
+def main():
     import i3ipc
 
     ipc = i3ipc.Connection()
-    previous = None
+    directory = Path(os.environ["RUNTIME_DIRECTORY"])
+    previous = {}
 
     def refresh():
-        nonlocal previous
-        item = workspace_indicator(ipc.get_tree(), number)
-        if item != previous:
-            print(json.dumps(item), flush=True)
-            previous = item
+        workspaces = {ws.num: ws for ws in ipc.get_tree().workspaces()}
+        for number in range(1, 11):
+            item = workspace_indicator(workspaces.get(number), number)
+            if item != previous.get(number):
+                pending = directory / f"{number}.tmp"
+                pending.write_text(json.dumps(item) + "\n")
+                pending.replace(directory / str(number))
+                previous[number] = item
 
     def changed(_, event):
         if event.change in ("new", "close", "move", "focus", "urgent", "init", "empty", "rename"):
@@ -81,4 +85,4 @@ def main(number):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]))
+    main()

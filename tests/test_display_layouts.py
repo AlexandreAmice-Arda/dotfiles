@@ -74,6 +74,16 @@ class DisplayLayoutsTest(unittest.TestCase):
         notify.assert_not_called()
         self.assertIn("Sway is unavailable", stderr.getvalue())
 
+    def test_background_workspace_lookup_errors_only_go_to_stderr(self):
+        display_layouts.STATE_PATH.write_text("invalid json")
+        with patch.object(display_layouts, "connected_outputs", return_value=[]), \
+             patch.object(sys, "argv", ["display-layouts", "workspace-outputs"]), \
+             patch.object(sys, "stderr", new_callable=io.StringIO) as stderr, \
+             patch.object(display_layouts, "notify") as notify:
+            self.assertEqual(display_layouts.main(), 1)
+        notify.assert_not_called()
+        self.assertIn("Cannot read", stderr.getvalue())
+
     def test_interactive_failures_still_notify(self) -> None:
         with (
             patch.object(sys, "argv", ["display-layouts", "gui"]),
@@ -245,7 +255,7 @@ class DisplayLayoutsTest(unittest.TestCase):
         display_layouts.connected_outputs = lambda: [output]
         display_layouts.sway_command = commands.append
         display_layouts.sway_json = lambda _message_type: []
-        display_layouts.run_output_hook = lambda: None
+        display_layouts.run_output_hook = lambda **kwargs: None
         display_layouts.time.sleep = lambda _seconds: None
         try:
             self.assertTrue(display_layouts.apply_profile())
@@ -266,10 +276,6 @@ class DisplayLayoutsTest(unittest.TestCase):
         )
 
     def test_reassignment_replaces_old_output_priority_and_survives_reload(self) -> None:
-        live = {
-            "laptop": {"name": "eDP-1", "active": True},
-            "monitor": {"name": "DP-12", "active": True},
-        }
         # Model Sway 1.9: output commands append; reload clears the old rules.
         priorities: list[str] = []
 
@@ -283,13 +289,13 @@ class DisplayLayoutsTest(unittest.TestCase):
                 priorities.append(json.loads(value.split(" output ", 1)[1]))
 
         with patch.object(display_layouts, "sway_command", side_effect=command) as send:
-            display_layouts.replace_workspace_rules({"workspaces": {"4": "laptop"}}, live)
-            display_layouts.replace_workspace_rules({"workspaces": {"4": "monitor"}}, live)
+            display_layouts.replace_workspace_rules({"4": "eDP-1"})
+            display_layouts.replace_workspace_rules({"4": "DP-12"})
             self.assertEqual(priorities, ["DP-12"])
             command("reload")
             self.assertEqual(priorities, ["DP-12"])
             send.reset_mock()
-            display_layouts.replace_workspace_rules({"workspaces": {"4": "monitor"}}, live)
+            display_layouts.replace_workspace_rules({"4": "DP-12"})
             send.assert_not_called()
 
     def test_reassignment_moves_existing_workspace_and_restores_focus(self) -> None:
@@ -356,7 +362,7 @@ class DisplayLayoutsTest(unittest.TestCase):
         saved = display_layouts.captured_output(output)
         saved["scale_filter"] = "smart"
         identity = saved["identity"]
-        profile = {"monitors": [identity], "outputs": [saved], "workspaces": {}}
+        profile = {"monitors": [identity], "outputs": [saved], "workspaces": {"1": identity}}
         display_layouts.STATE_PATH.write_text(json.dumps({
             "version": 1, "profiles": {"test": profile},
         }))
@@ -366,6 +372,8 @@ class DisplayLayoutsTest(unittest.TestCase):
              patch.object(display_layouts, "run_output_hook") as hook:
             self.assertTrue(display_layouts.apply_profile())
             command.assert_called_once_with("reload")  # Install the workspace include once.
+            hook.assert_called_once_with(workspaces_only=True)
+            hook.reset_mock()
             command.reset_mock()
             self.assertTrue(display_layouts.apply_profile())
             command.assert_not_called()
@@ -381,6 +389,25 @@ class DisplayLayoutsTest(unittest.TestCase):
         self.assertEqual(display_layouts.output_changes(
             saved, output, restore_power=True,
         ), ["power on"])
+
+    def test_unplugged_center_uses_native_bar_even_with_stale_rules(self):
+        outputs = [dict(self.matching_output(), name=f"DP-{n}", serial=str(n)) for n in (1, 3, 4)]
+        assignments = {str(n): display_layouts.output_identity(outputs[0 if n < 9 else n - 8])
+                       for n in range(1, 11)}
+        profile = {"monitors": display_layouts.monitor_set(outputs), "workspaces": assignments}
+        display_layouts.STATE_PATH.write_text(json.dumps({"version": 1, "profiles": {"tower": profile}}))
+        display_layouts.WORKSPACE_RULES_PATH.write_text('workspace "1" output "DP-1"\n')
+        with patch.object(display_layouts, "connected_outputs", return_value=outputs), \
+             patch.object(display_layouts, "run_output_hook") as refresh, \
+             patch.object(display_layouts, "sway_command") as send:
+            self.assertEqual(display_layouts.current_workspace_outputs()["1"], "DP-1")
+            outputs.pop(0)
+            self.assertEqual(display_layouts.current_workspace_outputs(), {})
+            self.assertFalse(display_layouts.apply_profile(restore_power=False, refresh_hook=True))
+            refresh.assert_called_once_with(workspaces_only=False)
+            self.assertNotIn("output ", display_layouts.WORKSPACE_RULES_PATH.read_text())
+            self.assertFalse(display_layouts.apply_profile())
+            send.assert_called_once_with("reload")
 
     def test_power_events_do_not_change_monitor_topology(self) -> None:
         output = self.matching_output()
@@ -404,13 +431,13 @@ class DisplayLayoutsTest(unittest.TestCase):
                     return SimpleNamespace(start=lambda: None, cancel=lambda: None)
 
                 def main():
-                    display_layouts._output_suppressed_until = 0
                     if hotplug:
                         outputs.clear()
                     else:
                         output.update(power=False, dpms=False, current_mode=None)
                     callbacks["output"](None, None)
-                    timers[-1]()
+                    if timers:
+                        timers[-1]()
 
                 connection = SimpleNamespace(
                     on=lambda event, callback: callbacks.update({event: callback}),
