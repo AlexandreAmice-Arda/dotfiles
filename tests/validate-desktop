@@ -596,7 +596,7 @@ SHORTCUTS
 ok 'VS Code editor and terminal shortcut separation'
 workspace_updates=$(
     # The rendered refresh script calls these stubs when sourced below.
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     aerospace() {
         case "$1" in
             list-workspaces) cat <<'WORKSPACES'
@@ -619,7 +619,7 @@ WINDOWS
             *) return 1 ;;
         esac
     }
-    # shellcheck disable=SC2329
+    # shellcheck disable=SC2317,SC2329
     sketchybar() { printf '%s\n' "$@"; }
     # shellcheck disable=SC1091
     source "$mac_portable/.config/sketchybar/workspaces"
