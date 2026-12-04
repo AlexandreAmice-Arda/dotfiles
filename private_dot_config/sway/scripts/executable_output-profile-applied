@@ -1,7 +1,0 @@
-#!/bin/sh
-set -eu
-
-# display-layouts runs this after a monitor profile changes. Appearance depends
-# on output orientation. Restart Waybar to refresh bars for the new layout.
-"$HOME/.local/bin/apply-appearance" --restore --quiet
-systemctl --user restart sway-waybar.service

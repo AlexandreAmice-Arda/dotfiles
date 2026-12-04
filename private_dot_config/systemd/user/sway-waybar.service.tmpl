@@ -2,6 +2,10 @@
 Description=Waybar for Sway
 PartOf=sway-session.target
 After=sway-session.target
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+Wants=sway-workspace-indicators.service
+After=sway-workspace-indicators.service
+{{ end -}}
 
 [Service]
 Type=simple

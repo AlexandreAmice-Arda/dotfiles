@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+if [ "${1:-outputs}" = workspaces ]; then
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+    exec systemctl --user try-restart sway-waybar.service
+{{ else -}}
+    exit 0
+{{ end -}}
+fi
+
+"$HOME/.local/bin/apply-appearance" --restore --quiet
+systemctl --user restart sway-waybar.service

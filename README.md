@@ -248,6 +248,11 @@ clickable AeroSpace workspaces, a clock, battery, network, Bluetooth, volume,
 CPU, and RAM. Click CPU or RAM to open btop, or click Wi-Fi or Bluetooth to open
 the corresponding System Settings pane. Hammerspoon uses its Accessibility permission
 to show a message badge only when Slack's Dock icon reports unread activity.
+SketchyBar shows one dot per workspace window and names the app when a
+workspace contains windows from a single app. An amber RESIZE chip appears
+when AeroSpace enters resize mode. Hammerspoon supervises local window snapshots
+and stops saving when macOS requests logout or shutdown. After AeroSpace starts,
+the helper waits 30 seconds before restoring matching windows in workspace 1.
 Reapply the AeroSpace config after changing the native menu bar's auto-hide
 setting so tiled windows fit the bar. JankyBorders adds a purple outline to the focused
 window on macOS 14 and later. After installing the Brewfile, `chezmoi apply`

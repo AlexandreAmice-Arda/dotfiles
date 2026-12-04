@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Save AeroSpace workspace assignments and restore them once per server launch."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+POLL_SECONDS = 3
+RESTORE_SECONDS = 30
+WINDOW_FORMAT = "%{window-id} %{app-pid} %{app-bundle-id} %{window-title} %{workspace}"
+
+
+@dataclass(frozen=True)
+class Window:
+    id: int
+    pid: int
+    app: str
+    title: str
+    workspace: str
+
+    def live_identity(self):
+        return self.app, self.pid, self.id
+
+    def titled_identity(self):
+        return (self.app, self.title) if self.title else None
+
+    def to_row(self):
+        return {
+            "window-id": self.id, "app-pid": self.pid, "app-bundle-id": self.app,
+            "window-title": self.title, "workspace": self.workspace,
+        }
+
+
+def decode_windows(raw, *, live=False):
+    if not isinstance(raw, list):
+        raise ValueError("expected an array of workspace windows")
+    windows = []
+    seen = set()
+    for row in raw:
+        if not isinstance(row, dict) or not {
+            "window-id", "app-pid", "app-bundle-id", "window-title", "workspace",
+        } <= row.keys():
+            raise ValueError("expected a window record")
+        window_id, pid = row.get("window-id"), row.get("app-pid")
+        app, title, workspace = (row.get(key) for key in ("app-bundle-id", "window-title", "workspace"))
+        if live and (app in ("", None) or workspace in ("", None)):
+            continue
+        if (type(window_id) is not int or window_id <= 0 or type(pid) is not int or pid <= 0
+                or not isinstance(app, str) or not app or not isinstance(title, str)
+                or not isinstance(workspace, str) or not workspace):
+            raise ValueError("invalid window record")
+        if window_id in seen:
+            raise ValueError("duplicate window ID")
+        seen.add(window_id)
+        windows.append(Window(window_id, pid, app, title, workspace))
+    return sorted(windows, key=lambda window: window.id)
+
+
+def aerospace(*args):
+    return subprocess.check_output(
+        ["aerospace", *args], text=True, stderr=subprocess.DEVNULL, timeout=5
+    )
+
+
+def read_windows():
+    return decode_windows(json.loads(aerospace("list-windows", "--all", "--json", "--format", WINDOW_FORMAT)),
+                          live=True)
+
+
+def read_snapshot(path):
+    try:
+        return decode_windows(json.loads(path.read_text()))
+    except (OSError, ValueError):
+        return None
+
+
+def group_by(windows, identity):
+    groups = defaultdict(list)
+    for window in windows:
+        key = identity(window)
+        if key is not None:
+            groups[key].append(window)
+    return groups
+
+
+def restore_plan(saved, current):
+    saved_left, current_left = set(saved), set(current)
+    plan = []
+    for identity in (Window.live_identity, Window.titled_identity):
+        saved_groups = group_by(saved_left, identity)
+        current_groups = group_by(current_left, identity)
+        for key in saved_groups.keys() & current_groups.keys():
+            before, after = saved_groups[key], current_groups[key]
+            if len(before) == len(after) == 1:
+                saved_left.remove(before[0])
+                current_left.remove(after[0])
+                if after[0].workspace == "1" and before[0].workspace != "1":
+                    plan.append((after[0].id, before[0].workspace))
+    return sorted(plan)
+
+
+def restore(plan, alive):
+    for window_id, workspace in plan:
+        if not alive():
+            return
+        try:
+            aerospace("move-node-to-workspace", "--window-id", str(window_id), "--", workspace)
+        except (subprocess.SubprocessError, OSError) as error:
+            print(f"Could not restore window {window_id}: {error}", file=sys.stderr)
+
+
+def write_snapshot(path, windows):
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            json.dump([window.to_row() for window in windows], stream, ensure_ascii=False)
+            stream.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def snapshot_loop(path, *, startup_lock, server, alive):
+    saved = read_snapshot(path)
+    needs_restore = startup_lock.read() != server
+    if needs_restore and saved:
+        deadline = time.monotonic() + RESTORE_SECONDS
+        while alive():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(POLL_SECONDS, remaining))
+
+    while alive():
+        try:
+            current = read_windows()
+        except (subprocess.SubprocessError, OSError, ValueError):
+            time.sleep(POLL_SECONDS)
+            continue
+        if not alive():
+            return
+
+        if needs_restore:
+            # Resolve title uniqueness against the full startup sample.
+            restore(restore_plan(saved or [], current), alive)
+            if not alive():
+                return
+            startup_lock.seek(0)
+            startup_lock.truncate()
+            startup_lock.write(server)
+            startup_lock.flush()
+            needs_restore = False
+        elif current != saved:
+            write_snapshot(path, current)
+            saved = current
+        time.sleep(POLL_SECONDS)
+
+
+def owner_alive(supervisor_pid, server_pid):
+    if os.getppid() != supervisor_pid:
+        return False
+    try:
+        os.kill(server_pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def main():
+    if len(sys.argv) != 3 or not all(pid.isdecimal() and int(pid) > 1 for pid in sys.argv[1:]):
+        raise SystemExit("usage: workspace-session HAMMERSPOON_PID AEROSPACE_PID")
+    supervisor_pid, server_pid = map(int, sys.argv[1:])
+
+    def alive():
+        return owner_alive(supervisor_pid, server_pid)
+
+    if not alive():
+        return
+    os.umask(0o077)
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    state = state_home / "aerospace"
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Include the process start time, so even a reused PID identifies a new launch.
+    server = subprocess.check_output(
+        ["/bin/ps", "-p", str(server_pid), "-o", "pid=,lstart="], text=True
+    ).strip()
+    with (state / "workspace-session.lock").open("a+") as lock:
+        while alive():
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                time.sleep(POLL_SECONDS)
+            else:
+                lock.seek(0)
+                snapshot_loop(state / "workspaces.json", startup_lock=lock, server=server, alive=alive)
+                return
+
+
+if __name__ == "__main__":
+    main()

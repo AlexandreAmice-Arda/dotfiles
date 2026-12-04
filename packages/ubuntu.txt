@@ -25,7 +25,10 @@ unzip
 fzf
 zoxide
 gtklock
+swaylock
 brightnessctl
+ddcutil
+solaar
 wofi
 jq
 ripgrep

@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+[Unit]
+Description=Lock the Sway display %I
+
+[Service]
+# Concurrent start jobs wait for swaylock to finish acquiring the session lock.
+Type=forking
+ExitType=cgroup
+GuessMainPID=no
+Environment="WAYLAND_DISPLAY=%I"
+ExecStart=/usr/bin/swaylock --daemonize --ignore-empty-password --color {{ .desktop.theme.background }} --indicator-idle-visible --ring-color {{ .desktop.theme.blue }} --inside-color {{ .desktop.theme.surface }} --key-hl-color {{ .desktop.theme.green }}
+{{ end -}}

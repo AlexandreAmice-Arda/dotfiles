@@ -1,0 +1,88 @@
+#!/usr/bin/python3
+"""Stream a clickable workspace button's label to Waybar."""
+import html
+import json
+import os
+from pathlib import Path
+
+
+APP_NAMES = {
+    "com.mitchellh.ghostty": "Ghostty",
+    "com.mitchellh.ghostty.current": "Ghostty",
+    "com.microsoft.vscode": "VS Code",
+    "code": "VS Code",
+    "google-chrome": "Chrome",
+    "nwg-displays": "Displays",
+    "slack": "Slack",
+}
+
+
+def app_name(window):
+    identifier = window.app_id or window.window_class or window.window_instance
+    if not identifier:
+        return "Window"
+    return APP_NAMES.get(identifier.lower(), identifier.rsplit(".", 1)[-1])
+
+
+def indicator(number, names, state):
+    apps = sorted(set(names))
+    label = str(number)
+    if len(apps) == 1:
+        label += " " + html.escape(apps[0])
+    if names:
+        label += '\n<span size="xx-small">' + "●" * len(names) + "</span>"
+    return {
+        "text": label,
+        "class": state,
+        "tooltip": html.escape(", ".join(apps)) if apps else "Empty workspace",
+    }
+
+
+def workspace_indicator(workspace, number):
+    if workspace is None:
+        return indicator(number, [], "empty")
+
+    names = [
+        app_name(node) for node in workspace.descendants()
+        if node.type in ("con", "floating_con") and (node.pid or node.app_id or node.window)
+    ]
+    if workspace.urgent:
+        state = "urgent"
+    elif workspace.focused or workspace.find_focused():
+        state = "focused"
+    elif workspace.parent.ipc_data.get("current_workspace") == workspace.name:
+        state = "visible"
+    else:
+        state = "occupied" if names else "empty"
+    return indicator(number, names, state)
+
+
+def main():
+    import i3ipc
+
+    ipc = i3ipc.Connection()
+    directory = Path(os.environ["RUNTIME_DIRECTORY"])
+    previous = {}
+
+    def refresh():
+        workspaces = {ws.num: ws for ws in ipc.get_tree().workspaces()}
+        for number in range(1, 11):
+            item = workspace_indicator(workspaces.get(number), number)
+            if item != previous.get(number):
+                pending = directory / f"{number}.tmp"
+                pending.write_text(json.dumps(item) + "\n")
+                pending.replace(directory / str(number))
+                previous[number] = item
+
+    def changed(_, event):
+        if event.change in ("new", "close", "move", "focus", "urgent", "init", "empty", "rename"):
+            refresh()
+
+    ipc.on("window", changed)
+    ipc.on("workspace", changed)
+    refresh()
+    ipc.main()
+
+
+if __name__ == "__main__":
+    main()

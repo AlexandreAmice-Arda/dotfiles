@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+config=$("$HOME/.local/libexec/waybar/workspace-bar-config")
+{{ else -}}
+config="$HOME/.config/waybar/config.json"
+{{ end -}}
+exec "$HOME/.local/bin/waybar" --config "$config" --style "$HOME/.config/waybar/style.css"

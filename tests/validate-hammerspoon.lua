@@ -4,6 +4,10 @@ local callback
 local mouseCallback
 local frontApp
 local pointerApp
+local appEvent, powerEvent
+local appWatcherStopped, powerWatcherStopped = false, false
+local sessionApp, sessionTasks = nil, {}
+local restart, workerError
 local posted = {}
 local codes = {}
 for i, key in ipairs({
@@ -22,16 +26,61 @@ end
 local function app(id)
     return {bundleID = function() return id end}
 end
+local function aeroSpace(pid)
+    return {bundleID = function() return "bobko.aerospace" end, pid = function() return pid end}
+end
 local gui = app("com.apple.TextEdit")
 frontApp = gui
 pointerApp = gui
 hs = {
-    fs = {attributes = function() return nil end},
+    fs = {attributes = function(path)
+        if path:match("/workspace%-session$") then return {} end
+    end},
     autoLaunch = function() end,
     application = {
         frontmostApplication = function() return frontApp end,
         applicationForPID = function() return pointerApp end,
+        get = function() return sessionApp end,
+        watcher = {
+            launched = 1, terminated = 2,
+            new = function(fn)
+                appEvent = fn
+                return {
+                    start = function(self) return self end,
+                    stop = function() appWatcherStopped = true end,
+                }
+            end,
+        },
     },
+    caffeinate = {watcher = {
+        systemWillPowerOff = 1,
+        new = function(fn)
+            powerEvent = fn
+            return {
+                start = function(self) return self end,
+                stop = function() powerWatcherStopped = true end,
+            }
+        end,
+    }},
+    processInfo = {processID = 23},
+    task = {new = function(command, completion, args)
+        assert(command == "/usr/bin/env")
+        assert(tonumber(args[3]) == hs.processInfo.processID)
+        return {
+            complete = completion,
+            start = function(self)
+                self.pid = tonumber(args[4])
+                sessionTasks[#sessionTasks + 1] = self
+                return self
+            end,
+            terminate = function(self) self.terminated = true end,
+        }
+    end},
+    timer = {doAfter = function(_, callback)
+        restart = {fire = callback, stop = function(self) self.stopped = true end}
+        return restart
+    end},
+    logger = {new = function() return {e = function(message) workerError = message end} end},
     axuielement = {systemElementAtPosition = function()
         return pointerApp and {pid = function() return 1 end}
     end},
@@ -74,7 +123,30 @@ local function event(key, flags, kind)
     return e
 end
 package.path = "private_dot_hammerspoon/?.lua;" .. package.path
+sessionApp = aeroSpace(101)
 assert(loadfile("private_dot_hammerspoon/init.lua"))()
+local appEvents = hs.application.watcher
+appEvent(nil, appEvents.launched, sessionApp)
+assert(#sessionTasks == 1 and sessionTasks[1].pid == 101)
+sessionTasks[1].complete(1, "", "snapshot failed")
+assert(workerError == "snapshot failed")
+assert(#sessionTasks == 1)
+restart.fire()
+assert(#sessionTasks == 2 and sessionTasks[2].pid == 101)
+appEvent(nil, appEvents.terminated, sessionApp)
+assert(sessionTasks[2].terminated)
+sessionApp = aeroSpace(102)
+appEvent(nil, appEvents.launched, sessionApp)
+assert(#sessionTasks == 3 and sessionTasks[3].pid == 102)
+sessionTasks[3].complete(1, "", "")
+powerEvent(hs.caffeinate.watcher.systemWillPowerOff)
+assert(restart.stopped, "shutdown must cancel scheduled worker retries")
+appEvent(nil, appEvents.launched, aeroSpace(103))
+assert(#sessionTasks == 3, "shutdown must prevent workers from restarting")
+hs.shutdownCallback()
+assert(appWatcherStopped and powerWatcherStopped)
+print("AeroSpace snapshot worker stops on logout and shutdown")
+
 local function chord(key, flags, targetKey, targetFlags, native)
     posted = {}
     local down = event(key, flags)

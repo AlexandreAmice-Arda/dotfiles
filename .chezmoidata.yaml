@@ -1,4 +1,5 @@
 desktop:
+  tower_hostname: duodrone-ThinkStation-P3-Tower-Gen-2
   support:
     ubuntu_minimum: "24.04"
     macos_minimum_major: 13

@@ -1,6 +1,14 @@
 #!/bin/sh
 set -eu
 
+{{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+if command -v swaylock >/dev/null 2>&1 && [ -r /etc/pam.d/swaylock ]; then
+    unit=$(systemd-escape --template=sway-lock@.service -- "$WAYLAND_DISPLAY")
+    if systemctl --user start "$unit"; then
+        exit 0
+    fi
+fi
+{{ end -}}
 if pgrep -u "$(id -u)" -x gtklock >/dev/null 2>&1; then
     exit 0
 fi

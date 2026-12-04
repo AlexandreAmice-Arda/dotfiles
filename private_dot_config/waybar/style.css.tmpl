@@ -43,10 +43,18 @@ button:hover { background: @tn_surface_alt; color: white; }
 #custom-hub:hover { color: @tn_background; background: @tn_cyan; }
 
 #workspaces { margin: 3px 0; }
+#custom-workspace { color: @tn_foreground; border-radius: 8px; margin: 2px; padding: 0 7px; min-width: 16px; }
+#custom-workspace.empty { color: @tn_muted; }
 #workspaces button { color: @tn_muted; margin: 0 2px; padding: 0 7px; min-width: 16px; }
-#workspaces button.visible { color: @tn_purple; background: alpha(@tn_purple, 0.12); }
-#workspaces button.focused { color: @tn_background; background: @tn_blue; }
-#workspaces button.urgent { color: @tn_background; background: @tn_pink; }
+#custom-workspace.visible, #workspaces button.visible { color: @tn_purple; background: alpha(@tn_purple, 0.12); }
+#custom-workspace.focused, #workspaces button.focused { color: @tn_background; background: @tn_purple; }
+#custom-workspace.urgent, #workspaces button.urgent { color: @tn_background; background: @tn_pink; }
+#workspaces button:not(.persistent):not(.empty):not(.visible):not(.urgent) {
+  background-image: radial-gradient(circle closest-side, @tn_purple 70%, transparent 100%);
+  background-size: 4px 4px;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+}
 
 #mode {
   color: @tn_yellow;
