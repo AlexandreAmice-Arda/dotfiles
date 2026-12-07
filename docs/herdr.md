@@ -27,19 +27,26 @@ fields, so the four swap bindings call its supported `herdr pane swap` CLI.
 `Ctrl+Alt+Q` closes the focused pane immediately: Herdr cannot reproduce tmux's
 confirmation prompt. The default `Ctrl+B`, then `x` binding remains available.
 
-## Codex integration
+## Agent integrations
 
-Once Codex has created `~/.codex`, install or refresh Herdr's hook:
+Once Codex or Claude Code has created `~/.codex` or `~/.claude`, install or
+refresh Herdr's hooks:
 
 ```sh
 chezmoi cd
 ./scripts/install --agent-integrations
 ```
 
-The installer asks Herdr to merge its entries with existing Codex hooks, then
-verifies that the integration is reported as installed. The hook supplies the
-native Codex session identity used by Herdr to resume `codex` after a full
-Herdr server restart. Live agent state is detected from the terminal UI.
+The installer asks Herdr to merge its entries with existing agent hooks, then
+verifies that each integration is reported as installed. The hooks supply the
+native session identity used by Herdr to resume `codex` and `claude` after a
+full Herdr server restart, such as a logout. A session reports its identity
+when it starts, so conversations started before the hook was installed are
+not resumed until they are restarted once. Live agent state is detected from
+the terminal UI.
+
+On macOS, the `local.terminal-agents` LaunchAgent opens the Herdr workspace in
+Ghostty once per login, which restores its tabs and resumes those agents.
 
 For remote attach, Ctrl+Alt+Shift+V sends a clipboard image to the remote
 session. Ghostty's Ctrl+Shift+V pastes clipboard text; Herdr no longer

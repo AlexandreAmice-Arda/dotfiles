@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Open the Herdr agent workspace once per login. Herdr restores its tabs and
+     resumes the Codex and Claude Code conversations it recorded through the
+     agent integrations (scripts/install agent-integrations step). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.terminal-agents</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/open</string>
+        <string>-na</string>
+        <string>Ghostty</string>
+        <string>--args</string>
+        <string>-e</string>
+        <string>{{ .chezmoi.homeDir }}/.local/bin/terminal-agents</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+</dict>
+</plist>

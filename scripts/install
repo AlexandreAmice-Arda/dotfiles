@@ -287,9 +287,15 @@ NWG_DISPLAYS_INSTALL
 install_agent_integrations() {
     # A separate strict shell stops this component at its first failure.
     sh -eu -s -- agent-integrations <<'AGENT_INTEGRATIONS_INSTALL'
-if [ ! -d "$HOME/.codex" ]; then
-    printf 'Codex config directory is missing: %s/.codex\n' "$HOME" >&2
-    printf 'Start Codex once, then rerun this installer.\n' >&2
+# The hooks give Herdr each pane's agent session, so a restarted Herdr
+# server can resume the conversations. Each agent creates its own config
+# directory on first run.
+agents=
+[ -d "$HOME/.codex" ] && agents="$agents codex"
+[ -d "$HOME/.claude" ] && agents="$agents claude"
+if [ -z "$agents" ]; then
+    printf 'Neither %s/.codex nor %s/.claude exists.\n' "$HOME" "$HOME" >&2
+    printf 'Start Codex or Claude Code once, then rerun this installer.\n' >&2
     exit 1
 fi
 
@@ -311,13 +317,17 @@ if [ -z "$herdr_bin" ]; then
     exit 127
 fi
 
-"$herdr_bin" integration install codex
+for agent in $agents; do
+    "$herdr_bin" integration install "$agent"
+done
 status=$("$herdr_bin" integration status)
 printf '%s\n' "$status"
-printf '%s\n' "$status" | grep -Eq '^codex: (installed|current)' || {
-    printf 'Herdr did not report a working Codex integration.\n' >&2
-    exit 1
-}
+for agent in $agents; do
+    printf '%s\n' "$status" | grep -Eq "^$agent: (installed|current)" || {
+        printf 'Herdr did not report a working %s integration.\n' "$agent" >&2
+        exit 1
+    }
+done
 AGENT_INTEGRATIONS_INSTALL
 }
 
@@ -329,12 +339,12 @@ finish_installation() {
         exit 1
     fi
     if [ "$integrations_only" -eq 1 ]; then
-        printf 'Herdr Codex integration configured.\n'
+        printf 'Herdr agent integrations configured.\n'
         return 0
     fi
     printf "Software installation complete. Review 'chezmoi diff', then run 'chezmoi apply --verbose'.\n"
     printf "Chezmoi deploys Atuin and desktop-doctor. Open a new shell after applying.\n"
-    printf "Run 'codex' once to sign in, then rerun '%s --agent-integrations'.\n" "$0"
+    printf "Run 'codex' or 'claude' once to sign in, then rerun '%s --agent-integrations'.\n" "$0"
 }
 
 if [ "$integrations_only" -eq 1 ]; then

@@ -16,6 +16,7 @@ import time
 POLL_SECONDS = 3
 RESTORE_SECONDS = 30
 WINDOW_FORMAT = "%{window-id} %{app-pid} %{app-bundle-id} %{window-title} %{workspace}"
+PROJECT_APPS = frozenset({"com.microsoft.VSCode"})
 
 
 @dataclass(frozen=True)
@@ -94,7 +95,20 @@ def group_by(windows, identity):
 def restore_plan(saved, current):
     saved_left, current_left = set(saved), set(current)
     plan = []
-    for identity in (Window.live_identity, Window.titled_identity):
+    # Titles of reopened windows often change (a music player shows the current
+    # track), so an app with exactly one window before and after is matched last.
+    # Editors whose title names the project are left out: one window may now
+    # hold a different project that belongs on another workspace.
+    saved_apps = group_by(saved, lambda window: window.app)
+    current_apps = group_by(current, lambda window: window.app)
+
+    def sole_app(window):
+        app = window.app
+        if app in PROJECT_APPS:
+            return None
+        return app if len(saved_apps[app]) == len(current_apps[app]) == 1 else None
+
+    for identity in (Window.live_identity, Window.titled_identity, sole_app):
         saved_groups = group_by(saved_left, identity)
         current_groups = group_by(current_left, identity)
         for key in saved_groups.keys() & current_groups.keys():

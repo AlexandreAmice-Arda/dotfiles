@@ -31,6 +31,19 @@ class AeroSpaceSessionTests(unittest.TestCase):
         current = [session.Window(81, 200, "com.microsoft.VSCode", "beta — Work Profile", "1")]
         self.assertEqual(session.restore_plan(saved, current), [])
 
+    def test_matches_sole_window_of_an_app_despite_a_new_title(self):
+        saved = [session.Window(11, 100, "music", "Artist - Song", "9")]
+        current = [session.Window(81, 200, "music", "Music Premium", "1")]
+        self.assertEqual(session.restore_plan(saved, current), [(81, "9")])
+
+    def test_sole_app_match_needs_one_window_on_both_sides(self):
+        saved = [session.Window(11, 100, "browser", "Inbox", "2")]
+        current = [
+            session.Window(81, 200, "browser", "New tab", "1"),
+            session.Window(82, 200, "browser", "Calendar", "1"),
+        ]
+        self.assertEqual(session.restore_plan(saved, current), [])
+
     def test_preserves_existing_placement_and_ignores_unrelated_windows(self):
         saved = [
             session.Window(11, 100, "browser", "Inbox", "2"),
@@ -38,10 +51,11 @@ class AeroSpaceSessionTests(unittest.TestCase):
         ]
         current = [
             session.Window(81, 200, "browser", "New private window", "1"),
+            session.Window(83, 200, "browser", "Another window", "1"),
             session.Window(12, 100, "mail", "Mail with a new title", "5"),
         ]
         self.assertEqual(session.restore_plan(saved, current), [])
-        current[1] = session.Window(12, 100, "mail", "Mail with a new title", "1")
+        current[2] = session.Window(12, 100, "mail", "Mail with a new title", "1")
         self.assertEqual(session.restore_plan(saved, current), [(12, "4")])
 
     def test_waits_for_startup_before_considering_duplicate_titles(self):

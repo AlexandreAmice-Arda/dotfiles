@@ -87,14 +87,15 @@ check_herdr() {
         ok 'GUI terminal can resolve Herdr'
     fi
 
-    if [ -d "$HOME/.codex" ]; then
-        integration_status=$(herdr integration status 2>/dev/null || true)
-        if printf '%s\n' "$integration_status" | grep -Eq '^codex: (installed|current)'; then
-            ok 'Herdr Codex integration installed'
+    integration_status=$(herdr integration status 2>/dev/null || true)
+    for agent in codex:Codex claude:Claude; do
+        [ -d "$HOME/.${agent%%:*}" ] || continue
+        if printf '%s\n' "$integration_status" | grep -Eq "^${agent%%:*}: (installed|current)"; then
+            ok "Herdr ${agent#*:} integration installed"
         else
-            warn 'Herdr Codex integration missing; run `chezmoi cd`, then `./scripts/install --agent-integrations`'
+            warn "Herdr ${agent#*:} integration missing or outdated; run \`chezmoi cd\`, then \`./scripts/install --agent-integrations\`"
         fi
-    fi
+    done
 }
 
 check_chezmoi_state() {
