@@ -10,6 +10,8 @@
 bindsym $mod+slash exec ~/.config/sway/scripts/keybindings
 #@ Palette only :: Apps and session: Arrange monitors (screens / outputs) and workspaces graphically :: exec display-layouts gui
 {{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
+# Consume the key press before the release binding switches the USB hub.
+bindsym --no-repeat $mod+Shift+m nop
 #@ Super+Shift+m :: Apps and session: Switch the Dell, USB hub and MX Master 4 to the MacBook :: exec ~/.config/sway/scripts/switch-to-macbook
 bindsym --release $mod+Shift+m exec ~/.config/sway/scripts/switch-to-macbook
 {{ end -}}

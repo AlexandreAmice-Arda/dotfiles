@@ -36,6 +36,8 @@ def check(home):
 
     commands = {expand(fields[2]) for fields in entries if len(fields) == 3}
     for path, number, command in bindings:
+        if command == "nop":
+            continue
         assert expand(command) in commands, (
             f"{path}:{number}: bound action missing from palette: {command}"
         )
