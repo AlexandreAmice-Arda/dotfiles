@@ -39,7 +39,7 @@ keybind = ctrl+alt+up=unbind
 keybind = ctrl+alt+right=unbind
 {{ end }}
 
-background = {{ .desktop.theme.background }}
+background = {{ ternary "19171c" .desktop.theme.background (eq .chezmoi.os "darwin") }}
 foreground = {{ .desktop.theme.foreground }}
 selection-foreground = {{ .desktop.theme.background }}
 selection-background = {{ .desktop.theme.blue }}

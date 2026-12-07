@@ -1,2 +1,1 @@
-{{- /* Client config for `herdr --remote`: the remote panes run on Linux. */ -}}
-{{ template "herdr-config.toml" (dict "palette" "linux") -}}
+{{ template "herdr-config.toml" (dict "palette" (ternary "linux" "macos" (eq .chezmoi.os "darwin"))) -}}

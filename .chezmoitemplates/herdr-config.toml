@@ -5,19 +5,24 @@ onboarding = false
 [theme]
 name = "tokyo-night"
 
-# The local client draws every Herdr UI, even over --remote, so the theme names
-# the machine running the panes: green for macOS, orange for Linux. The
-# remote-client config always uses the Linux palette.
+# Color the workspace chrome for the machine running the panes.
 [theme.custom]
 {{- if eq .palette "macos" }}
-accent = "#9ece6a"
-sidebar_bg = "#14211a"
-active_row_bg = "#1e3326"
+accent = "#c4adc9"
+sidebar_bg = "#2b262f"
+panel_bg = "#19171c"
+active_row_bg = "#4c4152"
+selection_bg = "#443b49"
 {{- else }}
-accent = "#ff9e64"
-sidebar_bg = "#261a12"
-active_row_bg = "#3a2618"
+accent = "#6fa8f5"
+sidebar_bg = "#121c2f"
+panel_bg = "#0b1220"
+active_row_bg = "#223a60"
+selection_bg = "#1c3152"
 {{- end }}
+
+[terminal]
+kitty_graphics = true
 
 [keys]
 prefix = "ctrl+b"

@@ -684,8 +684,8 @@ def parse_ghostty(home):
 mac_settings, mac_palette = parse_ghostty(mac)
 linux_settings, linux_palette = parse_ghostty(linux)
 assert mac_palette == linux_palette and set(mac_palette) == set(range(16))
-for key in ('background', 'foreground'):
-    assert mac_settings[key] == linux_settings[key]
+assert mac_settings['background'] == '19171c' != linux_settings['background']
+assert mac_settings['foreground'] == linux_settings['foreground']
 assert 'ghostty-opacity.conf' in mac_settings['config-file']
 assert mac_settings['font-size'] == '15'
 assert linux_settings['font-size'] == '11'
@@ -696,13 +696,14 @@ assert 'macos-option-as-alt' not in linux_ghostty
 for relative in ('.tmux.conf', '.config/starship.toml', '.config/atuin/config.toml',
                  '.local/bin/terminal-main', '.local/bin/terminal-agents'):
     assert (linux / relative).read_bytes() == (mac / relative).read_bytes(), relative
-# Herdr shares everything except the per-OS accent: green on macOS, orange on
+# Herdr shares everything except the per-OS accent: plum on macOS, blue on
 # Linux. Remote attaches from macOS render with the Linux palette.
 herdr_mac = tomllib.loads((mac / '.config/herdr/config.toml').read_text())
 herdr_linux = tomllib.loads((linux / '.config/herdr/config.toml').read_text())
 herdr_remote = tomllib.loads((mac / '.config/herdr/remote-client.toml').read_text())
-assert herdr_mac['theme'].pop('custom')['accent'] == '#9ece6a'
-assert herdr_linux['theme']['custom']['accent'] == '#ff9e64'
+assert tomllib.loads((linux / '.config/herdr/remote-client.toml').read_text()) == herdr_mac
+assert herdr_mac['theme'].pop('custom')['accent'] == '#c4adc9'
+assert herdr_linux['theme']['custom']['accent'] == '#6fa8f5'
 assert herdr_remote == herdr_linux, 'remote-client.toml'
 herdr_linux['theme'].pop('custom')
 assert herdr_mac == herdr_linux, '.config/herdr/config.toml'

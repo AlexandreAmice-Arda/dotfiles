@@ -9,12 +9,14 @@ printf -v status '%q' "$config_dir/status"
 # With topmost off, SketchyBar sits below the visible native menu bar.
 sketchybar --bar position=top display=all height={{ .desktop.layout.macos_bar_height }} \
     margin=0 y_offset=0 corner_radius=0 padding_left=14 padding_right=18 \
-    color=0xf2{{ .desktop.theme.background }} border_width=0 notch_width=208 \
+    color=0xff2b262f border_width=0 notch_width=208 \
     font_smoothing=on shadow=off topmost=off \
     --default icon.drawing=off padding_left=4 padding_right=4 \
     label.font='{{ .desktop.fonts.terminal }}:Medium:12.0' label.color=0xff{{ .desktop.theme.foreground }} \
     --add event aerospace_workspace_change \
     --add event aerospace_mode_change
+
+sketchybar --add item machine left --set machine label=MAC label.color=0xffc4adc9 label.padding_right=12
 
 {{ range .desktop.workspaces -}}
 sketchybar --add item workspace.{{ .name }} left --set workspace.{{ .name }} \

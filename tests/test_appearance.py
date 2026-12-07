@@ -85,14 +85,14 @@ class AppearanceTests(unittest.TestCase):
 
     def test_mac_permission_error_is_actionable(self):
         with patch.object(appearance.subprocess, 'run') as run:
-            run.side_effect = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 1, '', ''),
+            run.side_effect = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 1, '', ''),
                                subprocess.CompletedProcess([], 1, '', 'not authorized')]
             with self.assertRaisesRegex(RuntimeError, 'Automation > System Events'):
                 appearance.native_apply('Darwin', Path('/wide.png'), Path('/tall.png'))
 
     def test_existing_dark_mode_skips_automation(self):
         with patch.object(appearance.subprocess, 'run') as run:
-            run.side_effect = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0, 'Dark\n'),
+            run.side_effect = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0, 'Dark\n'),
                                subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0)]
             appearance.native_apply('Darwin', Path('/wide.png'), Path('/tall.png'))
             self.assertEqual(sum(call.args[0][0] == 'osascript' for call in run.call_args_list), 1)

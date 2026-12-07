@@ -11,7 +11,7 @@ import sys
 import tempfile
 import zlib
 
-BACKGROUND = "{{ .desktop.theme.background }}"
+BACKGROUND = '{{ ternary "19171c" .desktop.theme.background (eq .chezmoi.os "darwin") }}'
 MOODS = ("midnight", "dusk", "dawn", "solid")
 OPACITIES = ("1.00", "0.95", "0.89")
 
@@ -73,6 +73,7 @@ def native_apply(system, landscape, portrait):
     if system == "Darwin":
         helper = Path.home() / ".local/libexec/appearance/macos.js"
         subprocess.run(["osascript", "-l", "JavaScript", str(helper), str(landscape), str(portrait)], check=True)
+        subprocess.run(["defaults", "write", "NSGlobalDomain", "AppleInterfaceStyleSwitchesAutomatically", "-bool", "false"], check=True)
         current = subprocess.run(["defaults", "read", "NSGlobalDomain", "AppleInterfaceStyle"], capture_output=True, text=True)
         if current.stdout.strip() != "Dark":
             try:

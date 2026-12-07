@@ -12,7 +12,7 @@ Linux uses the versioned, checksum-verified Herdr release declared in
 `.chezmoiexternal.toml.tmpl`; macOS uses the `Brewfile`. Update those owners
 instead of running `herdr update` against the managed installation.
 
-Chezmoi manages only `~/.config/herdr/config.toml`. Herdr's session snapshots,
+Chezmoi manages `~/.config/herdr/config.toml` and `remote-client.toml`. Herdr's session snapshots,
 logs, sockets, plugin state, pane history, and agent session references are
 machine-local runtime data and must not be added recursively to the source.
 The managed config deliberately disables pane-history persistence because
@@ -44,6 +44,10 @@ Herdr server restart. Live agent state is detected from the terminal UI.
 For remote attach, Ctrl+Alt+Shift+V sends a clipboard image to the remote
 session. Ghostty's Ctrl+Shift+V pastes clipboard text; Herdr no longer
 intercepts Ctrl+V for image upload.
+
+At the two-machine desk, local Herdr and Herdr started inside SSH use the
+host palette. The managed `herdr --remote` launcher uses the opposite OS
+palette for the peer. Muted plum identifies the Mac and blue identifies Ubuntu.
 
 For Mac clipboard access to a remote Herdr session, launch `herdr --remote HOST`
 from a plain local Ghostty window, using the same SSH host alias as `ssh HOST`.

@@ -1,6 +1,16 @@
 #!/bin/sh
 set -eu
 
+# The client renders the chrome locally. Use the peer palette for desk attaches.
+for argument in "$@"; do
+    case "$argument" in
+        --remote|--remote=*)
+            export HERDR_CONFIG_PATH="${HERDR_CONFIG_PATH:-$HOME/.config/herdr/remote-client.toml}"
+            break
+            ;;
+    esac
+done
+
 # Prefer a package-manager installation. The pinned Linux release is the
 # portable fallback because Ubuntu does not currently package Herdr.
 for candidate in \
