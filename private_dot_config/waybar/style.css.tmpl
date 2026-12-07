@@ -33,24 +33,36 @@ button {
 button:hover { background: @tn_surface_alt; color: white; }
 
 #custom-hub {
-  color: @tn_cyan;
-  background: alpha(@tn_cyan, 0.11);
+  color: @tn_blue;
+  background: alpha(@tn_blue, 0.11);
   border-radius: 8px;
   margin: 3px 4px 3px 0;
   padding: 0 11px;
   font-size: 16px;
 }
-#custom-hub:hover { color: @tn_background; background: @tn_cyan; }
+#custom-hub:hover { color: @tn_background; background: @tn_blue; }
+
+/* Machine badge: identifies Ubuntu at a glance on the shared monitor. */
+#custom-host {
+  color: @tn_blue;
+  background: alpha(@tn_blue, 0.10);
+  border: 1px solid alpha(@tn_blue, 0.40);
+  border-radius: 7px;
+  margin: 7px 6px 7px 0;
+  padding: 0 7px;
+  font-size: 10px;
+  font-weight: 800;
+}
 
 #workspaces { margin: 3px 0; }
 #custom-workspace { color: @tn_foreground; border-radius: 8px; margin: 2px; padding: 0 7px; min-width: 16px; }
 #custom-workspace.empty { color: @tn_muted; }
 #workspaces button { color: @tn_muted; margin: 0 2px; padding: 0 7px; min-width: 16px; }
-#custom-workspace.visible, #workspaces button.visible { color: @tn_purple; background: alpha(@tn_purple, 0.12); }
-#custom-workspace.focused, #workspaces button.focused { color: @tn_background; background: @tn_purple; }
+#custom-workspace.visible, #workspaces button.visible { color: @tn_blue; background: alpha(@tn_blue, 0.12); }
+#custom-workspace.focused, #workspaces button.focused { color: @tn_background; background: @tn_blue; }
 #custom-workspace.urgent, #workspaces button.urgent { color: @tn_background; background: @tn_pink; }
 #workspaces button:not(.persistent):not(.empty):not(.visible):not(.urgent) {
-  background-image: radial-gradient(circle closest-side, @tn_purple 70%, transparent 100%);
+  background-image: radial-gradient(circle closest-side, @tn_blue 70%, transparent 100%);
   background-size: 4px 4px;
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -72,20 +84,16 @@ button:hover { background: @tn_surface_alt; color: white; }
   border-radius: 8px;
 }
 
-#custom-notification { color: @tn_purple; }
-#bluetooth, #cpu { color: @tn_blue; }
-#pulseaudio { color: @tn_cyan; }
+/* Status stays slate; only states that need attention take a colour. */
+#custom-notification, #bluetooth, #pulseaudio, #cpu, #memory,
+#custom-temperature, #backlight, #battery, #custom-appearance { color: @tn_foreground_alt; }
 #pulseaudio.muted { color: @tn_pink; }
-#memory { color: @tn_purple; }
-#custom-temperature, #battery { color: @tn_green; }
 #custom-temperature.critical, #battery.critical { color: @tn_pink; }
-#backlight { color: @tn_yellow; }
 #battery.warning { color: @tn_yellow; }
 #battery.charging, #battery.plugged { color: @tn_cyan; }
-#custom-appearance { color: @tn_purple; }
 #custom-power {
   color: @tn_pink;
-  background: alpha(@tn_pink, 0.11);
+  background: alpha(@tn_pink, 0.09);
   margin-left: 4px;
   font-size: 14px;
 }

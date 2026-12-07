@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Render the Ubuntu "ridge" wallpaper: a midnight mountain silhouette.
+
+The image is deterministic, so every machine renders the same artwork and the
+repository keeps no PNG copies. Usage: render-ridge OUTPUT.png [--portrait]
+"""
+import argparse
+from pathlib import Path
+import os
+import tempfile
+
+import numpy as np
+from PIL import Image
+
+# Pixels per world unit. The landscape canvas is 1.78 x 1 units and the
+# portrait canvas is 1 x 1.78 units, so both share one mountain range.
+SCALE = 2160
+LANDSCAPE = (3840, 2160)
+PORTRAIT = (2160, 3840)
+SEED = 20261204
+
+SKY_TOP = (4, 8, 18)
+SKY_HORIZON = (24, 44, 78)
+GLOW = (52, 92, 150)
+MOON = (214, 225, 240)
+# Far to near. Mist lightens the foot of each layer for depth.
+LAYERS = (
+    # colour, mist colour, baseline, amplitude, roughness, peaks
+    ((38, 60, 98), (54, 82, 124), 0.58, 0.05, 0.020, ((0.25, 0.10, 0.20), (1.30, 0.12, 0.25))),
+    ((24, 42, 72), (36, 58, 94), 0.64, 0.06, 0.024, ((0.55, 0.14, 0.22), (1.55, 0.10, 0.18))),
+    ((13, 25, 46), (20, 36, 62), 0.71, 0.05, 0.028, ((0.05, 0.12, 0.16), (1.20, 0.17, 0.24))),
+    ((5, 10, 21), (5, 10, 21), 0.80, 0.04, 0.030, ((0.80, 0.40, 0.30), (0.58, 0.16, 0.17), (1.08, 0.15, 0.15))),
+)
+
+
+def value_noise(rng, x, octaves, base_frequency):
+    """1-D fractal value noise sampled at world coordinates x."""
+    total = np.zeros_like(x)
+    amplitude, frequency, norm = 1.0, base_frequency, 0.0
+    for _ in range(octaves):
+        knots = rng.uniform(-1, 1, int(4 * frequency) + 4)
+        position = (x + 1.0) * frequency
+        index = np.floor(position).astype(int)
+        t = position - index
+        t = t * t * (3 - 2 * t)
+        total += amplitude * (knots[index] * (1 - t) + knots[index + 1] * t)
+        norm += amplitude
+        amplitude *= 0.5
+        frequency *= 2.1
+    return total / norm
+
+
+def ridge(rng, x, baseline, amplitude, roughness, peaks):
+    """Height of a ridge line above the bottom, in world units from the top."""
+    shape = np.zeros_like(x)
+    for centre, height, width in peaks:
+        # Sharpened Gaussian so summits read as peaks instead of hills.
+        # Gentler eastern slopes give the range one consistent lean.
+        distance = np.abs(x - centre) / np.where(x > centre, width * 1.3, width * 0.8)
+        shape = np.maximum(shape, height * np.exp(-distance ** 1.4 * 2.2))
+    detail = value_noise(rng, x, 7, 3.0)
+    crags = np.abs(value_noise(rng, x, 5, 22.0))
+    return baseline - shape - amplitude * detail - roughness * crags
+
+
+def render(size, portrait):
+    width, height = size
+    rng = np.random.default_rng(SEED)
+    world_width, world_height = width / SCALE, height / SCALE
+    # The portrait window is centred on the main summit.
+    left = 0.30 if portrait else 0.0
+    # Portrait screens get extra sky above the same range.
+    drop = world_height - 1.0 if portrait else 0.0
+    xs = left + (np.arange(width) + 0.5) / SCALE
+    ys = (np.arange(height) + 0.5) / SCALE
+
+    def mix(a, b, t):
+        t = np.clip(t, 0, 1)[..., None]
+        return np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
+
+    horizon = 0.70 + drop
+    sky_t = (ys / horizon) ** 1.6
+    image = np.broadcast_to(mix(SKY_TOP, SKY_HORIZON, sky_t)[:, None, :], (height, width, 3)).copy()
+
+    # Cool glow behind the main summit.
+    gx, gy = 0.80 - left, 0.48 + drop
+    dx = xs[None, :] - left - gx
+    dy = ys[:, None] - gy
+    glow = np.exp(-(dx ** 2 / 0.35 + dy ** 2 / 0.06))
+    image = image + (np.asarray(GLOW, float) - image) * (0.45 * glow)[..., None]
+
+    # Sparse stars, fading toward the horizon.
+    star_rng = np.random.default_rng(SEED + 1)
+    count = int(900 * world_width * world_height)
+    sx = star_rng.uniform(0, width, count).astype(int)
+    sy = (star_rng.uniform(0, 1, count) ** 1.5 * height * 0.62).astype(int)
+    brightness = star_rng.uniform(0.15, 0.55, count) ** 2 * (1 - sy / (height * 0.62))
+    brightness[star_rng.uniform(0, 1, count) > 0.97] = 0.85
+    for oy, ox, weight in ((0, 0, 1.0), (0, 1, 0.35), (1, 0, 0.35), (0, -1, 0.35), (-1, 0, 0.35)):
+        py, px = np.clip(sy + oy, 0, height - 1), np.clip(sx + ox, 0, width - 1)
+        image[py, px] += (np.array([210, 222, 245.0]) - image[py, px]) * (brightness * weight)[:, None]
+
+    # Moon with a soft halo, placed to the right of the summit.
+    mx = (1.28 - left) if not portrait else 0.70
+    my = 0.20 + (drop * 0.35)
+    distance = np.hypot(xs[None, :] - left - mx, ys[:, None] - my)
+    radius = 0.034
+    halo = np.exp(-((distance - radius).clip(0) / 0.09) ** 1.2) * 0.30
+    image += (np.asarray(MOON, float) - image) * halo[..., None]
+    disc = np.clip((radius - distance) * SCALE + 0.5, 0, 1)
+    # Slight shading across the disc keeps it from looking flat.
+    shade = 0.88 + 0.12 * np.clip((xs[None, :] - left - mx + radius) / (2 * radius), 0, 1)
+    image += (np.asarray(MOON, float) * shade[..., None] - image) * disc[..., None]
+
+    for colour, mist, baseline, amplitude, roughness, peaks in LAYERS:
+        top = ridge(rng, xs, baseline + drop, amplitude, roughness, peaks)
+        depth = ys[:, None] - top[None, :]
+        cover = np.clip(depth * SCALE + 0.5, 0, 1)
+        fill = mix(colour, mist, depth / 0.16)
+        image = image * (1 - cover[..., None]) + fill * cover[..., None]
+
+    # Triangular dither hides banding in the long gradients.
+    dither_rng = np.random.default_rng(SEED + 2)
+    image += dither_rng.uniform(-0.5, 0.5, image.shape) + dither_rng.uniform(-0.5, 0.5, image.shape)
+    return Image.fromarray(np.clip(image + 0.5, 0, 255).astype(np.uint8), "RGB")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--portrait", action="store_true")
+    args = parser.parse_args()
+    image = render(PORTRAIT if args.portrait else LANDSCAPE, args.portrait)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(dir=args.output.parent, prefix="." + args.output.name, suffix=".png")
+    os.close(fd)
+    try:
+        image.save(temporary, optimize=True)
+        os.replace(temporary, args.output)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+if __name__ == "__main__":
+    main()

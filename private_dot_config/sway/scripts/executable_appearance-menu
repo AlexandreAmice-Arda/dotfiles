@@ -3,6 +3,7 @@ set -euo pipefail
 
 selection=$(printf '%s\n' \
     'Wallpaper · Solid' \
+    'Wallpaper · Ridge' \
     'Wallpaper · Midnight' \
     'Wallpaper · Dusk' \
     'Wallpaper · Dawn' \
@@ -13,6 +14,7 @@ selection=$(printf '%s\n' \
 
 case "$selection" in
     *Solid) exec "$HOME/.local/bin/apply-appearance" --mood solid ;;
+    *Ridge) exec "$HOME/.local/bin/apply-appearance" --mood ridge ;;
     *Midnight) exec "$HOME/.local/bin/apply-appearance" --mood midnight ;;
     *Dusk) exec "$HOME/.local/bin/apply-appearance" --mood dusk ;;
     *Dawn) exec "$HOME/.local/bin/apply-appearance" --mood dawn ;;

@@ -5,17 +5,25 @@ state_dir={{ joinPath .chezmoi.homeDir ".local/state/tokyo-night" | quote }}
 wallpaper_dir={{ joinPath .chezmoi.homeDir ".local/share/tokyo-night/wallpapers" | quote }}
 umask 077
 mkdir -p "$state_dir"
-[ -f "$state_dir/mood" ] || printf 'midnight\n' > "$state_dir/mood"
+{{ if eq .chezmoi.os "linux" -}}
+default_mood=ridge
+{{- else -}}
+default_mood=midnight
+{{- end }}
+[ -f "$state_dir/mood" ] || printf '%s\n' "$default_mood" > "$state_dir/mood"
 [ -f "$state_dir/opacity" ] || printf '0.95\n' > "$state_dir/opacity"
 mood=$(cat "$state_dir/mood")
 opacity=$(cat "$state_dir/opacity")
-case "$mood" in midnight|dusk|dawn|solid) ;; *) mood=midnight ;; esac
+case "$mood" in midnight|dusk|dawn|ridge|solid) ;; *) mood=$default_mood ;; esac
 case "$opacity" in 1.00|0.95|0.89) ;; *) opacity=0.95 ;; esac
 [ -f "$state_dir/ghostty-opacity.conf" ] \
     || printf 'background-opacity = %s\n' "$opacity" > "$state_dir/ghostty-opacity.conf"
 if [ ! -e "$state_dir/wallpaper.png" ] && [ ! -L "$state_dir/wallpaper.png" ]; then
     if [ "$mood" = solid ]; then
         ln -s "${wallpaper_dir%/wallpapers}/solid.png" "$state_dir/wallpaper.png"
+    elif [ "$mood" = ridge ]; then
+        # apply-appearance renders this deterministic artwork on first use.
+        ln -s "${wallpaper_dir%/wallpapers}/ridge/ridge.png" "$state_dir/wallpaper.png"
     else
         ln -s "$wallpaper_dir/$mood.png" "$state_dir/wallpaper.png"
     fi

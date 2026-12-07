@@ -7,7 +7,7 @@
   "margin-right": 8,
   "spacing": 4,
   "fixed-center": true,
-  "modules-left": ["custom/hub", "sway/workspaces", "sway/mode"],
+  "modules-left": ["custom/hub", "custom/host", "sway/workspaces", "sway/mode"],
   "modules-center": ["clock"],
   "modules-right": [
     "custom/notification", "bluetooth", "pulseaudio", "cpu", "memory",
@@ -15,6 +15,10 @@
     "custom/appearance", "custom/power"
   ],
 
+  "custom/host": {
+    "format": "UBUNTU",
+    "tooltip-format": "{{ .chezmoi.hostname }}"
+  },
   "custom/hub": {
     "format": "◆",
     "tooltip-format": "Control center\nLeft click: system controls\nRight click: applications",

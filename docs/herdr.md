@@ -46,8 +46,8 @@ session. Ghostty's Ctrl+Shift+V pastes clipboard text; Herdr no longer
 intercepts Ctrl+V for image upload.
 
 At the two-machine desk, local Herdr and Herdr started inside SSH use the
-host palette. The managed `herdr --remote` launcher uses the opposite OS
-palette for the peer. Muted plum identifies the Mac and blue identifies Ubuntu.
+host palette. The managed `herdr --remote` launcher checks the destination OS over SSH
+and uses its palette. If the check cannot complete without prompting, it assumes Linux. Muted plum identifies the Mac and blue identifies Ubuntu.
 
 For Mac clipboard access to a remote Herdr session, launch `herdr --remote HOST`
 from a plain local Ghostty window, using the same SSH host alias as `ssh HOST`.

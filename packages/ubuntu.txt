@@ -71,3 +71,5 @@ wlogout
 gh
 shellcheck
 code
+python3-numpy
+python3-pil

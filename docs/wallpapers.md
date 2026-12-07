@@ -41,9 +41,9 @@ elements were redistributed for the tall canvas rather than cropped.
 
 ## Shared appearance controls
 
-`apply-appearance --mood midnight|dusk|dawn|solid` selects the wallpaper on either
-platform. Midnight is the default, and existing machine-local choices survive
-deployment. Artwork is identical on Ubuntu and macOS. Portrait artwork is used
+`apply-appearance --mood midnight|dusk|dawn|ridge|solid` selects the wallpaper on either
+platform. Fresh Ubuntu setups default to Ridge, a locally rendered mountain landscape.
+Fresh Mac setups default to Midnight. Existing wallpaper choices survive deployment. Portrait artwork is used
 for rotated Sway outputs and macOS screens taller than they are wide. Solid is
 an optional image generated from the shared background color outside the exact
 archive extraction directory.

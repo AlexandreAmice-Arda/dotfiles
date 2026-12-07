@@ -11,8 +11,8 @@ import sys
 import tempfile
 import zlib
 
-BACKGROUND = '{{ ternary "19171c" .desktop.theme.background (eq .chezmoi.os "darwin") }}'
-MOODS = ("midnight", "dusk", "dawn", "solid")
+BACKGROUND = '{{ ternary "19171c" .desktop.ubuntu_theme.background (eq .chezmoi.os "darwin") }}'
+MOODS = ("midnight", "dusk", "dawn", "ridge", "solid")
 OPACITIES = ("1.00", "0.95", "0.89")
 
 
@@ -36,6 +36,39 @@ def solid_png():
             + chunk(b"IDAT", zlib.compress((b"\0" + pixel * 64) * 64)) + chunk(b"IEND", b""))
 
 
+def default_mood(system):
+    # Ubuntu defaults to its own mountain artwork so the two desks differ.
+    return "ridge" if system == "Linux" else "midnight"
+
+
+def ridge_paths(data):
+    return data / "ridge" / "ridge.png", data / "ridge" / "ridge-portrait.png"
+
+
+def render_ridge(data):
+    """Render the deterministic ridge artwork when missing or out of date."""
+    renderer = Path.home() / ".local/libexec/appearance/render-ridge"
+    if not renderer.is_file():
+        raise RuntimeError("Missing wallpaper renderer: " + str(renderer) + ". Run chezmoi apply.")
+    landscape, portrait = ridge_paths(data)
+    for image, extra in ((landscape, []), (portrait, ["--portrait"])):
+        if not image.is_file() or image.stat().st_mtime < renderer.stat().st_mtime:
+            result = subprocess.run([sys.executable, "-I", str(renderer), str(image), *extra],
+                                    capture_output=True, text=True)
+            if result.returncode:
+                detail = (result.stderr.strip().splitlines() or ["renderer failed"])[-1]
+                raise RuntimeError("Cannot render the ridge wallpaper (it needs python3-numpy and python3-pil): " + detail)
+    return landscape, portrait
+
+
+def wallpaper_target(data, mood):
+    if mood == "solid":
+        return data / "solid.png"
+    if mood == "ridge":
+        return ridge_paths(data)[0]
+    return data / "wallpapers" / (mood + ".png")
+
+
 def saved(path, default, allowed):
     value = path.read_text().strip() if path.is_file() else default
     return value if value in allowed else default
@@ -48,10 +81,10 @@ def paths():
     return state, data
 
 
-def initialize():
+def initialize(system=None):
     state, data = paths()
     state.mkdir(parents=True, exist_ok=True)
-    mood = saved(state / "mood", "midnight", MOODS)
+    mood = saved(state / "mood", default_mood(system or platform.system()), MOODS)
     opacity = saved(state / "opacity", "0.95", OPACITIES)
     for name, value in (("mood", mood), ("opacity", opacity)):
         if not (state / name).exists():
@@ -61,7 +94,7 @@ def initialize():
         atomic_write(include, ghostty_opacity_config(opacity))
     link = state / "wallpaper.png"
     if not link.exists() and not link.is_symlink():
-        link.symlink_to(data / "solid.png" if mood == "solid" else data / "wallpapers" / (mood + ".png"))
+        link.symlink_to(wallpaper_target(data, mood))
     return state, data, mood, opacity
 
 
@@ -96,7 +129,7 @@ def native_apply(system, landscape, portrait):
                     image = portrait if tall else landscape
                     subprocess.run(["swaymsg", "--", "output", output["name"], "bg", str(image), "fill"], check=True, stdout=subprocess.DEVNULL)
         if shutil.which("gsettings"):
-            for key, value in (("color-scheme", "prefer-dark"), ("gtk-theme", "Yaru-purple-dark"),
+            for key, value in (("color-scheme", "prefer-dark"), ("gtk-theme", "Yaru-blue-dark"),
                                ("icon-theme", "Papirus-Dark"), ("cursor-theme", "Adwaita"), ("cursor-size", "24")):
                 subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", key, value], check=True)
 
@@ -121,6 +154,8 @@ def main():
         landscape = data / "solid.png"
         atomic_write(landscape, solid_png())
         portrait = landscape
+    elif mood == "ridge":
+        landscape, portrait = render_ridge(data)
     else:
         landscape = data / "wallpapers" / (mood + ".png")
         portrait = data / "wallpapers" / (mood + "-portrait.png")

@@ -44,6 +44,32 @@ desktop:
     pink: "f7768e"
     green: "9ece6a"
     yellow: "e0af68"
+  # Ubuntu overrides the shared theme so a shared monitor shows which machine
+  # is on screen: midnight blue and slate here, the shared Tokyo Night on macOS.
+  # Templates read the merged result from the desktop-theme.json template.
+  ubuntu_theme:
+    background: "0d1524"
+    background_deep: "080d18"
+    surface: "152035"
+    surface_alt: "2b3a55"
+    surface_hover: "1b2842"
+    foreground: "d0d9e8"
+    foreground_alt: "a3b0c6"
+    muted: "6b7a94"
+    subtle: "475571"
+    bright:
+      pink: "f59aa8"
+      green: "a9e29a"
+      yellow: "f0d08f"
+      blue: "8bbcfa"
+      purple: "aab5f6"
+      cyan: "96d8ef"
+    blue: "5b9df5"
+    cyan: "6fc3df"
+    purple: "8e9cf0"
+    pink: "ec7a8c"
+    green: "8ccf7e"
+    yellow: "e2bd72"
   directions:
     - name: left
       label: Left

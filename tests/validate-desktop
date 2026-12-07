@@ -171,7 +171,7 @@ PY
 require_file "$linux_portable/.local/libexec/waybar/desktop-temperature"
 require_absent "$linux_portable/.local/bin/desktop-temperature"
 require_absent "$mac_portable/.local/libexec/waybar/desktop-temperature"
-expected_wallpaper="$linux_portable/.local/share/tokyo-night/wallpapers/midnight.png"
+expected_wallpaper="$linux_portable/.local/share/tokyo-night/ridge/ridge.png"
 [[ $(readlink "$linux_portable/.local/state/tokyo-night/wallpaper.png") == "$expected_wallpaper" ]] \
     || fail 'wallpaper state symlink does not target the external asset directory'
 grep -Fq 'atuin init bash --disable-up-arrow --disable-ai' \
@@ -683,9 +683,9 @@ def parse_ghostty(home):
 
 mac_settings, mac_palette = parse_ghostty(mac)
 linux_settings, linux_palette = parse_ghostty(linux)
-assert mac_palette == linux_palette and set(mac_palette) == set(range(16))
-assert mac_settings['background'] == '19171c' != linux_settings['background']
-assert mac_settings['foreground'] == linux_settings['foreground']
+assert mac_palette != linux_palette and set(mac_palette) == set(linux_palette) == set(range(16))
+assert mac_settings['background'] == '19171c' and linux_settings['background'] == '0d1524'
+assert linux_settings['foreground'] == 'd0d9e8'
 assert 'ghostty-opacity.conf' in mac_settings['config-file']
 assert mac_settings['font-size'] == '15'
 assert linux_settings['font-size'] == '11'

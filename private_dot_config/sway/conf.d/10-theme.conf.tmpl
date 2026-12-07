@@ -1,16 +1,20 @@
-# Tokyo Night presentation. Palette values come from .chezmoidata.yaml.
+{{- $theme := includeTemplate "desktop-theme.json" . | fromJson -}}
+# Ubuntu midnight-blue presentation. The merged palette comes from
+# .chezmoidata.yaml through the desktop-theme.json template. Only the focused
+# window is blue; every other border stays close to the background.
 font pango:{{ .desktop.fonts.interface }} 10
-default_border pixel 2
+default_border pixel 3
 gaps inner {{ .desktop.layout.gaps_inner }}
 gaps outer {{ .desktop.layout.gaps_outer }}
 focus_follows_mouse no
 
 seat * xcursor_theme Adwaita 24
 
-client.focused          #{{ .desktop.theme.blue }} #{{ .desktop.theme.background }} #{{ .desktop.theme.foreground }} #{{ .desktop.theme.blue }} #{{ .desktop.theme.blue }}
-client.focused_inactive #{{ .desktop.theme.surface_alt }} #{{ .desktop.theme.background }} #a9b1d6 #{{ .desktop.theme.surface_alt }} #{{ .desktop.theme.surface_alt }}
-client.unfocused        #{{ .desktop.theme.surface }} #{{ .desktop.theme.background }} #{{ .desktop.theme.muted }} #{{ .desktop.theme.surface }} #{{ .desktop.theme.surface }}
-client.urgent           #{{ .desktop.theme.pink }} #{{ .desktop.theme.pink }} #{{ .desktop.theme.background }} #{{ .desktop.theme.pink }} #{{ .desktop.theme.pink }}
-client.placeholder      #{{ .desktop.theme.surface_alt }} #{{ .desktop.theme.background }} #{{ .desktop.theme.muted }} #{{ .desktop.theme.surface_alt }} #{{ .desktop.theme.surface_alt }}
+client.focused          #{{ $theme.blue }} #{{ $theme.background }} #{{ $theme.foreground }} #{{ $theme.bright.blue }} #{{ $theme.blue }}
+client.focused_inactive #{{ $theme.surface_alt }} #{{ $theme.background }} #{{ $theme.foreground_alt }} #{{ $theme.surface_alt }} #{{ $theme.surface_alt }}
+client.unfocused        #{{ $theme.surface }} #{{ $theme.background }} #{{ $theme.muted }} #{{ $theme.surface }} #{{ $theme.surface }}
+client.urgent           #{{ $theme.pink }} #{{ $theme.pink }} #{{ $theme.background }} #{{ $theme.pink }} #{{ $theme.pink }}
+client.placeholder      #{{ $theme.surface_alt }} #{{ $theme.background }} #{{ $theme.muted }} #{{ $theme.surface_alt }} #{{ $theme.surface_alt }}
 
-output * bg ~/.local/share/tokyo-night/wallpapers/midnight.png fill
+# Startup placeholder; apply-appearance --restore then sets each output.
+output * bg ~/.local/state/tokyo-night/wallpaper.png fill

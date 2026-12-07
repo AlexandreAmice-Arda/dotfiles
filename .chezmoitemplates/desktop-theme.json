@@ -1,0 +1,5 @@
+{{- if eq .chezmoi.os "linux" -}}
+{{ mergeOverwrite (deepCopy .desktop.theme) .desktop.ubuntu_theme | toJson }}
+{{- else -}}
+{{ .desktop.theme | toJson }}
+{{- end -}}

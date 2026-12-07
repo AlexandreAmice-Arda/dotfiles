@@ -60,6 +60,50 @@ class AppearanceTests(unittest.TestCase):
                 native.assert_called_once_with('Darwin', image, image)
             self.assertEqual((state / 'mood').read_text().strip(), mood)
 
+    def test_ubuntu_defaults_to_ridge_and_macos_to_midnight(self):
+        self.assertEqual(appearance.initialize('Linux')[2], 'ridge')
+        (self.home / '.local/state/tokyo-night/mood').unlink()
+        self.assertEqual(appearance.initialize('Darwin')[2], 'midnight')
+
+    def test_ridge_renders_once_and_rerenders_after_renderer_update(self):
+        renderer = self.home / '.local/libexec/appearance/render-ridge'
+        renderer.parent.mkdir(parents=True)
+        renderer.write_text('fixture')
+        os.utime(renderer, (1000, 1000))
+        calls = []
+
+        def fake_render(command, **_):
+            calls.append(command)
+            Path(command[3]).parent.mkdir(parents=True, exist_ok=True)
+            Path(command[3]).write_bytes(b'fixture')
+            return subprocess.CompletedProcess(command, 0, '', '')
+
+        with patch.object(appearance.subprocess, 'run', side_effect=fake_render), \
+                patch.object(appearance, 'native_apply') as native:
+            self.invoke('--mood', 'ridge', '--quiet', system='Linux')
+            _, data = appearance.paths()
+            landscape, portrait = appearance.ridge_paths(data)
+            native.assert_called_once_with('Linux', landscape, portrait)
+            self.assertEqual([call[-1] for call in calls], [str(landscape), '--portrait'])
+            self.invoke('--restore', '--quiet', system='Linux')
+            self.assertEqual(len(calls), 2)
+            os.utime(renderer, None)
+            self.invoke('--restore', '--quiet', system='Linux')
+            self.assertEqual(len(calls), 4)
+        state, _ = appearance.paths()
+        self.assertEqual((state / 'wallpaper.png').resolve(), landscape.resolve())
+
+    def test_ridge_render_failure_names_dependencies(self):
+        renderer = self.home / '.local/libexec/appearance/render-ridge'
+        renderer.parent.mkdir(parents=True)
+        renderer.write_text('fixture')
+        failure = subprocess.CompletedProcess([], 1, '', "ModuleNotFoundError: No module named 'PIL'\n")
+        with patch.object(appearance.subprocess, 'run', return_value=failure), \
+                patch.object(appearance, 'native_apply') as native:
+            with self.assertRaisesRegex(RuntimeError, 'python3-pil.*PIL'):
+                self.invoke('--mood', 'ridge', system='Linux')
+            native.assert_not_called()
+
     def test_missing_artwork_does_not_apply_native_settings(self):
         with patch.object(appearance, 'native_apply') as native:
             with self.assertRaisesRegex(RuntimeError, 'Missing wallpaper'):
