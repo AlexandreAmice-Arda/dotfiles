@@ -29,8 +29,8 @@ prefix = "ctrl+b"
 # Leave Ctrl+V available for ordinary text paste during remote attach.
 remote_image_paste = "ctrl+alt+shift+v"
 
-previous_tab = ["prefix+p", "alt+h"]
-next_tab = ["prefix+n", "alt+l"]
+previous_tab = ["prefix+p", "alt+h", "alt+k"]
+next_tab = ["prefix+n", "alt+l", "alt+j"]
 switch_tab = ["prefix+1..9", "alt+1..9"]
 
 # Keep Herdr's prefix bindings while adding the direct pane vocabulary used by
