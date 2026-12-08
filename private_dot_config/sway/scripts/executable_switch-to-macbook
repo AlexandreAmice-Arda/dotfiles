@@ -1,11 +1,4 @@
 #!/bin/sh
-set -eu
 
-# The Dell routes its USB hub when the input changes. Bluetooth switches separately.
-ddcutil --model='DELL U3824DW' --noverify setvcp 60 0x1b
-solaar="$HOME/.local/lib/solaar/bin/solaar"
-[ -x "$solaar" ] || solaar=solaar
-if ! "$solaar" config 'MX Master 4' change-host 2; then
-    notify-send 'Mouse switch failed' 'Select channel 2 on the underside of the MX Master 4.'
-    exit 1
-fi
+# The Dell routes its USB hub when the input changes.
+exec ddcutil --model='DELL U3824DW' --noverify setvcp 60 0x1b

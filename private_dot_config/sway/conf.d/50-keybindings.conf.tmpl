@@ -12,7 +12,7 @@ bindsym $mod+slash exec ~/.config/sway/scripts/keybindings
 {{ if eq .chezmoi.hostname .desktop.tower_hostname -}}
 # Consume the key press before the release binding switches the USB hub.
 bindsym --no-repeat $mod+Shift+m nop
-#@ Super+Shift+m :: Apps and session: Switch the Dell, USB hub and MX Master 4 to the MacBook :: exec ~/.config/sway/scripts/switch-to-macbook
+#@ Super+Shift+m :: Apps and session: Switch the Dell KVM to the MacBook :: exec ~/.config/sway/scripts/switch-to-macbook
 bindsym --release $mod+Shift+m exec ~/.config/sway/scripts/switch-to-macbook
 {{ end -}}
 #@ Super+t :: Apps and session: Open a plain terminal without tmux in the focused workspace :: exec "{{ .chezmoi.homeDir }}/.local/bin/ghostty" --class=com.mitchellh.ghostty.current
