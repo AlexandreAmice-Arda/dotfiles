@@ -6,7 +6,6 @@ exec 9>>"$state_dir/lock"
 /usr/bin/lockf -s -t 0 9 || exit 0
 
 better_display=/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay
-mouse_switch="$(dirname "$0")/switch-mx-master-4"
 
 # BetterDisplay returns the VCP value in the low byte. Read the monitor first
 # so a switch initiated on Ubuntu can be followed by another switch on the Mac.
@@ -29,10 +28,5 @@ if "$better_display" set -productNameLike=U3824DW -vcp=inputSelect "-ddc=$target
         mv -f "$state_dir/last-target.tmp" "$state_dir/last-target"
 else
     /usr/bin/osascript -e 'display notification "BetterDisplay could not send the input switch to the Dell U3824DW." with title "Dell input switch failed"'
-    exit 1
-fi
-
-if [ "$target" = 15 ] && ! "$mouse_switch" 3; then
-    /usr/bin/osascript -e 'display notification "The Dell switched to Ubuntu, but the MX Master 4 could not switch to channel 3." with title "Mouse switch failed"'
     exit 1
 fi

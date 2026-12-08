@@ -11,5 +11,8 @@
 .config/systemd/user/sway-rfkill.service
 .config/sway/scripts/apply-outputs
 {{- end }}
+{{- if eq .chezmoi.os "darwin" }}
+.local/libexec/aerospace/switch-mx-master-4
+{{- end }}
 .local/bin/desktop-temperature
 .vscode/extensions/amice.send-editor-to-sway-workspace-0.1.0
