@@ -72,6 +72,8 @@ tests/**
 # macOS AeroSpace target.
 {{- if ne .chezmoi.os "darwin" }}
 20_macos_dock.sh
+.local/libexec/aerospace
+.local/libexec/aerospace/**
 .local/bin/desktop-commands
 .config/aerospace
 .config/aerospace/**

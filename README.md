@@ -140,6 +140,13 @@ does not change macOS security settings. AeroSpace starts Signal, Slack, and
 pCloud; Signal and Slack are assigned to workspace 10. Cloudflare WARP is not
 part of this setup.
 
+On macOS, Hammerspoon saves AeroSpace workspace assignments locally and pauses
+snapshots at logout or shutdown. After AeroSpace starts, it gives apps 30
+seconds to reopen before moving matching windows back to their saved
+workspaces. With a mixed layout, only windows that reopened on workspace 1
+are eligible to move. The snapshot contains window titles and lives under
+`$XDG_STATE_HOME/aerospace` or `~/.local/state/aerospace`.
+
 Codex is installed automatically during the software-install step. Run
 `codex` once to sign in and create `~/.codex`; credentials and session state
 remain machine-local. Herdr is installed as a pinned external on Linux and
