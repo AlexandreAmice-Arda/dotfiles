@@ -150,6 +150,10 @@ export OMP_CANCELLATION=true
 export OMP_PROC_BIND=true
 {{- end }}
 
+if [ -r "$HOME/.config/shell/common.sh" ]; then
+    . "$HOME/.config/shell/common.sh"
+fi
+
 # Machine- or employer-specific additions belong here, outside chezmoi.
 if [ -r "$HOME/.bashrc.local" ]; then
     . "$HOME/.bashrc.local"
