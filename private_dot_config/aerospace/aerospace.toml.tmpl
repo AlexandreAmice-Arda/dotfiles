@@ -8,6 +8,7 @@ after-startup-command = [
     'exec-and-forget open -a Slack',
 {{- if eq (index . "appSetup") "personal" }}
     'exec-and-forget open -a Signal',
+    'exec-and-forget open -b com.pcloud.pcloud.macos',
 {{- end }}
 ]
 

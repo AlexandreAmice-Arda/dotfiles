@@ -128,8 +128,8 @@ machine-local.
 Slack is installed in both setups and opens on workspace 10 when Sway or
 AeroSpace starts. The `personal` setup also installs Signal and opens it on
 workspace 10. Signal is available through this installer on Ubuntu amd64 and
-on macOS. The personal installer on those platforms also provides pCloud
-Drive for manual use.
+on macOS. The personal setup on those platforms also installs pCloud Drive
+and starts it with the desktop session.
 
 To change the choice on an existing checkout, run `chezmoi edit-config` and
 set `appSetup = "personal"` under `[data]`. Set it to `"shared"` to select
@@ -138,8 +138,9 @@ the shared setup. Run `./scripts/install` from `$(chezmoi source-path)`, review
 or restart AeroSpace on macOS to pick up the startup changes. Installed apps
 and their data stay on the machine when switching to the shared setup.
 
-On macOS, open pCloud when needed and follow its
-[Drive setup instructions](https://www.pcloud.com/how-to-install-pcloud-drive-mac-os.html).
+On macOS, follow pCloud’s
+[Drive setup instructions](https://www.pcloud.com/how-to-install-pcloud-drive-mac-os.html)
+when it first opens.
 
 ## Terminal and desktop tools
 

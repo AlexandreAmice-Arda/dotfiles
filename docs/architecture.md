@@ -23,9 +23,10 @@ manifest. `scripts/install` selects the platform, installs its manifest and
 Codex, and continues independent steps after failures. On Ubuntu it also
 configures the VS Code repository and installs Slack through its supported Snap.
 The personal setup adds Signal and pCloud on supported platforms. Signal shares
-workspace 10 with Slack and pCloud is started manually. Setup registers the
-existing system-wide Sway session with a launcher that detects GPU drivers
-and connected displays at login, retaining both GPUs on hybrid machines.
+workspace 10 with Slack, and pCloud starts with the desktop session. Setup
+registers the existing system-wide Sway session with a launcher that detects
+GPU drivers and connected displays at login, retaining both GPUs on hybrid
+machines.
 Older custom Sway entries are removed during installation.
 Both platform setup paths use
 OpenAI's official standalone installer for Codex; authentication and session

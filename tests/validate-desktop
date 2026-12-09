@@ -316,10 +316,13 @@ for home in "$linux_portable" "$linux_personal" "$linux_personal_arm"; do
         || fail 'Slack workspace assignment is missing'
     grep -Fq 'sway-slack.service' "$home/.config/systemd/user/sway-session.target" \
         || fail 'Slack startup is missing'
-    if rg -n 'start-pcloud' "$home/.config/sway/conf.d"; then
-        fail "unexpected pCloud startup in $home"
-    fi
 done
+require_absent "$linux_personal_arm/.config/sway/scripts/start-pcloud"
+[ -x "$linux_personal/.config/sway/scripts/start-pcloud" ] \
+    || fail 'personal Ubuntu is missing the pCloud launcher'
+bash -n "$linux_personal/.config/sway/scripts/start-pcloud"
+grep -Fxq 'exec ~/.config/sway/scripts/start-pcloud' "$linux_personal/.config/sway/conf.d/20-session.conf" \
+    || fail 'personal Ubuntu does not start pCloud'
 require_file "$linux_personal/.config/systemd/user/sway-signal.service"
 require_file "$linux_personal/.local/share/applications/signal-desktop.desktop"
 grep -Fq 'Wants=sway-signal.service' "$linux_personal/.config/systemd/user/sway-session.target" \
@@ -339,6 +342,7 @@ signal = "org.whispersystems.signal-desktop"
 assert shared["after-startup-command"] == ["exec-and-forget open -a Slack"]
 assert personal["after-startup-command"] == [
     "exec-and-forget open -a Slack", "exec-and-forget open -a Signal",
+    "exec-and-forget open -b com.pcloud.pcloud.macos",
 ]
 for config, apps in ((shared, {slack}), (personal, {slack, signal})):
     rules = {rule["if"]["app-id"]: rule["run"] for rule in config["on-window-detected"] if "if" in rule}
