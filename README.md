@@ -64,9 +64,6 @@ workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
 
 Atuin credentials, encryption keys, and history are deliberately not deployed.
 
-Choose `portable` for an ordinary machine. Choose `amice-workstation` only on
-the original Ubuntu workstation.
-
 The Ubuntu installer updates the existing **Sway** login entry to use the
 portable launcher and removes the older Intel trial and dotfiles entries.
 Its launcher detects GPU drivers and connected monitors at each login. With
@@ -82,9 +79,6 @@ system files. Startup diagnostics are saved to
 `~/.local/state/sway/session.log` (or `$XDG_STATE_HOME/sway/session.log`), with
 the previous attempt retained as `session.previous.log`. NVIDIA support remains
 experimental; configuration validation does not verify real display startup.
-
-Existing checkouts upgrading to this layout must run `chezmoi init` once to
-regenerate the derived `isAmiceWorkstation` config value before applying.
 
 ### macOS
 
@@ -245,9 +239,9 @@ cd "$(chezmoi source-path)"
 ./tests/validate-desktop
 ```
 
-It materializes portable Linux, workstation Linux, and portable macOS homes;
-checks profile and platform boundaries; parses rendered configuration; and
-runs native validators and ShellCheck when available.
+It renders Linux and macOS homes, checks platform boundaries, and parses the
+rendered configuration. It also runs native validators and ShellCheck when
+available.
 
 ## Daily controls
 

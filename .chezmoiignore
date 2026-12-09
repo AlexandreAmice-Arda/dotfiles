@@ -55,6 +55,7 @@ tests/**
 .local/bin/lock-desktop
 .local/bin/session-action
 .local/bin/start-sway
+.local/bin/start-sway-intel
 .local/bin/suspend-if-on-battery
 .local/libexec/waybar/desktop-temperature
 .local/bin/swaync
@@ -93,8 +94,4 @@ Library/**
 {{- if ne .chezmoi.arch "amd64" }}
 .config/systemd/user/sway-signal.service
 .local/share/applications/signal-desktop.desktop
-{{- end }}
-
-{{- if not .isAmiceWorkstation }}
-.local/bin/start-sway-intel
 {{- end }}
