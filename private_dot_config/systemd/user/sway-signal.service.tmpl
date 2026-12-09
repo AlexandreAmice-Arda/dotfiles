@@ -1,3 +1,4 @@
+{{ if and (eq (index . "appSetup") "personal") (eq .chezmoi.arch "amd64") -}}
 [Unit]
 Description=Signal for the personal Sway session
 PartOf=sway-session.target
@@ -8,3 +9,4 @@ Type=simple
 ExecStart=/opt/Signal/signal-desktop --password-store=gnome-libsecret
 Restart=on-failure
 RestartSec=5
+{{ end -}}

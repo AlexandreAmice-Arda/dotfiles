@@ -6,7 +6,7 @@ renders an AeroSpace desktop from shared Tokyo Night theme, direction, and
 workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
 13+.
 
-## Quick Start
+## Ubuntu setup
 
 1. Install Git, gh, and chezmoi.
 
@@ -21,7 +21,8 @@ workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
    gh auth login
    ```
 
-3. Get the dotfiles and follow the system prompts.
+3. Initialize chezmoi. At the **Desktop apps** prompt, choose `shared` (the
+   default) or `personal` for a machine where you want Signal.
 
    ```sh
    chezmoi init AlexandreAmice/dotfiles
@@ -80,10 +81,10 @@ system files. Startup diagnostics are saved to
 the previous attempt retained as `session.previous.log`. NVIDIA support remains
 experimental; configuration validation does not verify real display startup.
 
-### macOS
+## macOS setup
 
 Install [Homebrew](https://brew.sh) first. If this is a new checkout, bootstrap
-chezmoi and GitHub access before initializing the portable profile:
+chezmoi and GitHub access before initializing the dotfiles:
 
 ```sh
 brew install git gh chezmoi
@@ -91,7 +92,8 @@ gh auth login
 chezmoi init AlexandreAmice/dotfiles
 ```
 
-Install the dependencies, apply, and verify:
+Choose `shared` (the default) or `personal` at the **Desktop apps** prompt,
+then install, apply, and verify:
 
 ```sh
 cd "$(chezmoi source-path)"
@@ -121,18 +123,25 @@ installer in an interactive terminal. For Slack specifically, run
 GitHub credentials, application histories, and caches are deliberately
 machine-local.
 
-Signal and pCloud remain part of the personal setup. Ubuntu installs Signal
-from its official apt repository and the verified pCloud AppImage on amd64.
-macOS installs Signal through Homebrew and pCloud from the official universal
-package, checking its signature and Apple's install assessment first. Existing
-pCloud installations are reused. Application accounts and sync data stay local.
+## Desktop apps on Ubuntu and macOS
 
-On macOS, open pCloud after installation and follow its
+Slack is installed in both setups and opens on workspace 10 when Sway or
+AeroSpace starts. The `personal` setup also installs Signal and opens it on
+workspace 10. Signal is available through this installer on Ubuntu amd64 and
+on macOS. The personal installer on those platforms also provides pCloud
+Drive for manual use.
+
+To change the choice on an existing checkout, run `chezmoi edit-config` and
+set `appSetup = "personal"` under `[data]`. Set it to `"shared"` to select
+the shared setup. Run `./scripts/install` from `$(chezmoi source-path)`, review
+`chezmoi diff`, then run `chezmoi apply`. Start a new Sway session on Ubuntu
+or restart AeroSpace on macOS to pick up the startup changes. Installed apps
+and their data stay on the machine when switching to the shared setup.
+
+On macOS, open pCloud when needed and follow its
 [Drive setup instructions](https://www.pcloud.com/how-to-install-pcloud-drive-mac-os.html).
-Enabling its filesystem extension requires native system approval; the installer
-does not change macOS security settings. AeroSpace starts Signal, Slack, and
-pCloud; Signal and Slack are assigned to workspace 10. Cloudflare WARP is not
-part of this setup.
+
+## Terminal and desktop tools
 
 On macOS, Hammerspoon saves AeroSpace workspace assignments locally and pauses
 snapshots at logout or shutdown. After AeroSpace starts, it gives apps 30
@@ -199,9 +208,8 @@ chezmoi apply --verbose
 
 Log out completely, select **Sway** at login, then run
 `~/.local/bin/desktop-doctor`. The installer refreshes the system login launcher.
-Signal and pCloud installation and startup remain enabled. The standard
-`waybar.service` and `swaync.service` names replace the duplicate `sway-*` units;
-no services are masked. Notification actions use a shell to resolve `$HOME`.
+The standard `waybar.service` and `swaync.service` names replace the duplicate
+`sway-*` units. Notification actions use a shell to resolve `$HOME`.
 
 macOS:
 
@@ -239,9 +247,9 @@ cd "$(chezmoi source-path)"
 ./tests/validate-desktop
 ```
 
-It renders Linux and macOS homes, checks platform boundaries, and parses the
-rendered configuration. It also runs native validators and ShellCheck when
-available.
+It renders shared and personal setups for Linux and macOS, checks platform
+boundaries, and parses the rendered configuration. It also runs native
+validators and ShellCheck when available.
 
 ## Daily controls
 

@@ -15,7 +15,8 @@ class InstallerTests(unittest.TestCase):
     def run_installer(self, failures, component=None, platform="Linux", rust_available=True,
                       arguments=(), rustup_available=False, pcloud_installed=False,
                       architecture="amd64", package_audit="", legacy_signal=None,
-                      foot_version=None, footclient_installed=True, legacy_foot=False):
+                      foot_version=None, footclient_installed=True, legacy_foot=False,
+                      app_setup="shared"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scripts = root / "scripts"
@@ -76,6 +77,8 @@ elif name == "automatic-timezoned":
     print("automatic-timezoned 2.0.160")
 elif name == "uname":
     print(os.environ["INSTALL_TEST_PLATFORM"])
+elif name == "chezmoi":
+    print(os.environ["INSTALL_TEST_APP_SETUP"])
 elif name == "dpkg" and args == ["--print-architecture"]:
     print(os.environ["INSTALL_TEST_ARCH"])
 elif name == "dpkg" and args[0] == "--compare-versions":
@@ -98,7 +101,7 @@ elif name == "snap":
 ''')
             mock.chmod(0o755)
             for name in ("uname", "dpkg", "sudo", "wget", "gpg", "curl",
-                         "sha256sum", "install", "snap", "find", "getent", "sh", "dpkg-query", "brew", "cargo", "rustc", "pkgutil", "spctl", "installer"):
+                         "sha256sum", "install", "snap", "find", "getent", "sh", "dpkg-query", "brew", "chezmoi", "cargo", "rustc", "pkgutil", "spctl", "installer"):
                 (mock_bin / name).symlink_to(mock)
             if rustup_available:
                 (mock_bin / "rustup").symlink_to(mock)
@@ -125,7 +128,8 @@ elif name == "snap":
             # Keep host-installed Rust and nwg-displays out of component tests.
             env.update(PATH=str(mock_bin), HOME=str(root), USER="installer-test",
                        INSTALL_TEST_LOG=str(log), INSTALL_TEST_FAILURES="\n".join(failures),
-                       INSTALL_TEST_PLATFORM=platform, INSTALL_TEST_ARCH=architecture, CARGO_HOME=str(root / ".cargo"),
+                       INSTALL_TEST_PLATFORM=platform, INSTALL_TEST_ARCH=architecture,
+                       INSTALL_TEST_APP_SETUP=app_setup, CARGO_HOME=str(root / ".cargo"),
                        RUSTUP_HOME=str(root / ".rustup"),
                        INSTALL_TEST_PACKAGE_AUDIT=package_audit,
                        INSTALL_TEST_FOOT_VERSION=foot_version or "",
@@ -151,6 +155,9 @@ elif name == "snap":
         self.assertIn("Software installation complete.", result.stdout)
         self.assertEqual(commands[-1], "check-ubuntu")
         self.assertLess(commands.index("sudo dpkg --audit"), commands.index("sudo apt-get update"))
+        self.assertIn("sudo snap install slack", commands)
+        self.assertNotIn("install-pcloud-linux", commands)
+        self.assertFalse(any("signal-desktop" in command for command in commands))
 
     def test_unfinished_package_transaction_stops_before_changes(self):
         result, commands = self.run_installer([], package_audit="linux-headers-test is half-installed\n")
@@ -170,7 +177,7 @@ elif name == "snap":
         self.assertEqual(commands[-1], "sudo dpkg --audit")
 
     def test_personal_apps_are_installed_without_warp(self):
-        result, commands = self.run_installer([])
+        result, commands = self.run_installer([], app_setup="personal")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("sudo apt-get install -y signal-desktop", commands)
         self.assertIn("install-pcloud-linux", commands)
@@ -221,7 +228,7 @@ elif name == "snap":
         self.assertEqual(commands[-1], "check-ubuntu")
 
     def test_failed_repository_download_skips_dependent_commands(self):
-        result, commands = self.run_installer(["wget *microsoft.asc *"])
+        result, commands = self.run_installer(["wget *microsoft.asc *"], app_setup="personal")
         self.assertEqual(result.returncode, 1)
         self.assertFalse(any("microsoft.gpg" in command for command in commands))
         self.assertFalse(any("vscode.sources" in command for command in commands))
@@ -236,7 +243,7 @@ elif name == "snap":
         self.assertFalse(any(command.startswith("sudo ") for command in commands))
 
     def test_signal_repository_precedes_manifest_install(self):
-        result, commands = self.run_installer([])
+        result, commands = self.run_installer([], app_setup="personal")
         self.assertEqual(result.returncode, 0, result.stderr)
         repository = next(i for i, command in enumerate(commands)
                           if command.endswith(" /etc/apt/sources.list.d/signal-desktop.sources"))
@@ -250,7 +257,7 @@ elif name == "snap":
     def test_signal_key_failure_skips_repository_install(self):
         for failure in ("wget *signal.asc *", "gpg *signal.asc"):
             with self.subTest(failure=failure):
-                result, commands = self.run_installer([failure])
+                result, commands = self.run_installer([failure], app_setup="personal")
                 self.assertEqual(result.returncode, 1)
                 self.assertFalse(any(command.startswith("sudo install ") and "signal-desktop" in command
                                      for command in commands))
@@ -261,7 +268,7 @@ elif name == "snap":
         source = ("# Signal Desktop\n\n"
                   "deb [arch=amd64 signed-by=/usr/share/keyrings/signal-desktop-keyring.gpg] "
                   "https://updates.signal.org/desktop/apt xenial main\n")
-        result, commands = self.run_installer([], legacy_signal=source)
+        result, commands = self.run_installer([], app_setup="personal", legacy_signal=source)
         self.assertEqual(result.returncode, 0, result.stderr)
         repository = next(i for i, command in enumerate(commands)
                           if command.endswith(" /etc/apt/sources.list.d/signal-desktop.sources"))
@@ -276,13 +283,13 @@ elif name == "snap":
                         "sudo install */usr/share/keyrings/signal-desktop-keyring.gpg",
                         "sudo install */etc/apt/sources.list.d/signal-desktop.sources"):
             with self.subTest(failure=failure):
-                result, commands = self.run_installer([failure], legacy_signal=
+                result, commands = self.run_installer([failure], app_setup="personal", legacy_signal=
                     "deb https://updates.signal.org/desktop/apt xenial main\n")
                 self.assertEqual(result.returncode, 1)
                 self.assertFalse(any(command.startswith("sudo mv ") for command in commands))
 
     def test_signal_custom_source_is_preserved(self):
-        result, commands = self.run_installer([], legacy_signal=
+        result, commands = self.run_installer([], app_setup="personal", legacy_signal=
             "deb https://updates.signal.org/desktop/apt xenial main\n"
             "deb https://example.invalid/custom stable main\n")
         self.assertEqual(result.returncode, 1)
@@ -290,7 +297,7 @@ elif name == "snap":
         self.assertFalse(any(command.startswith("sudo mv ") for command in commands))
 
     def test_signal_without_legacy_source_needs_no_migration(self):
-        result, commands = self.run_installer([])
+        result, commands = self.run_installer([], app_setup="personal")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(any(command.startswith("sudo mv ") for command in commands))
 
@@ -323,9 +330,17 @@ elif name == "snap":
         self.assertTrue(any(command.startswith("brew bundle install ") for command in commands))
         self.assertIn("install-codex", commands)
         self.assertNotIn("install-foot", commands)
-        self.assertIn("install-pcloud-macos", commands)
+        self.assertNotIn("install-pcloud-macos", commands)
+        self.assertFalse(any("personal.Brewfile" in command for command in commands))
         self.assertFalse(any(command.startswith("sudo apt-get ") for command in commands))
         self.assertNotIn("sudo dpkg --audit", commands)
+
+    def test_macos_personal_installs_signal_and_pcloud(self):
+        result, commands = self.run_installer([], platform="Darwin", app_setup="personal")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any(command.startswith("brew bundle install ") and "personal.Brewfile" in command
+                            for command in commands))
+        self.assertIn("install-pcloud-macos", commands)
 
     def test_macos_brew_failure_still_attempts_codex(self):
         result, commands = self.run_installer(["brew bundle install *"], platform="Darwin")
@@ -374,7 +389,7 @@ elif name == "snap":
         self.assertFalse(any(command.startswith("curl ") for command in commands))
 
     def test_unsupported_linux_arch_skips_personal_binaries(self):
-        result, commands = self.run_installer([], architecture="arm64")
+        result, commands = self.run_installer([], app_setup="personal", architecture="arm64")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("install-pcloud-linux", commands)
         self.assertFalse(any("signal-desktop" in command for command in commands))

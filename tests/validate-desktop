@@ -10,17 +10,17 @@ warn() { printf 'warning %s\n' "$*" >&2; }
 fail() { printf 'error   %s\n' "$*" >&2; exit 1; }
 
 materialize() {
-    local os=$1 home override
-    home="$work_dir/$os/home"
+    local os=$1 setup=${2:-shared} arch=${3:-amd64} home override
+    home="$work_dir/$os-$setup-$arch/home"
     mkdir -p "$home"
     override=$(jq -nc \
-        --arg os "$os" --arg arch "amd64" --arg home "$home" \
-        '{gitName:"Validation User",
+        --arg os "$os" --arg arch "$arch" --arg home "$home" --arg setup "$setup" \
+        '{appSetup:$setup, gitName:"Validation User",
           gitEmail:"validation@example.invalid",
           chezmoi:{os:$os, arch:$arch, homeDir:$home}}')
 
     chezmoi --source "$source_root" --destination "$home" \
-        --persistent-state "$work_dir/$os/state.boltdb" \
+        --persistent-state "$work_dir/$os-$setup-$arch/state.boltdb" \
         --override-data "$override" --no-tty apply --force \
         --exclude externals
     ok "materialized $os target"
@@ -46,6 +46,9 @@ require_absent() {
 
 linux_portable=$(materialize linux | tail -n 1)
 mac_portable=$(materialize darwin | tail -n 1)
+linux_personal=$(materialize linux personal | tail -n 1)
+linux_personal_arm=$(materialize linux personal arm64 | tail -n 1)
+mac_personal=$(materialize darwin personal arm64 | tail -n 1)
 
 # Platform boundaries are part of the contract, not merely syntax.
 require_absent "$linux_portable/.config/sway/scripts/apply-outputs"
@@ -59,11 +62,9 @@ require_file "$linux_portable/.config/systemd/user/sway-geoclue-agent.service"
 require_file "$linux_portable/.config/systemd/user/sway-timezone-refresh.path"
 require_file "$linux_portable/.config/systemd/user/sway-timezone-refresh.service"
 require_file "$linux_portable/.config/sway/scripts/output-profile-applied"
-require_file "$linux_portable/.config/sway/scripts/start-pcloud"
-require_file "$linux_portable/.config/systemd/user/sway-signal.service"
+require_absent "$linux_portable/.config/sway/scripts/start-pcloud"
 require_file "$linux_portable/.config/systemd/user/sway-slack.service"
 require_file "$linux_portable/.local/bin/slack"
-require_file "$linux_portable/.local/share/applications/signal-desktop.desktop"
 [ -x "$mac_portable/.local/libexec/aerospace/workspace-session" ] \
     || fail 'AeroSpace workspace-session helper is missing or not executable'
 require_file "$mac_portable/.hammerspoon/workspace-session.lua"
@@ -272,7 +273,7 @@ grep -Fqx 'cask "font-jetbrains-mono-nerd-font"' "$source_root/Brewfile" \
     || fail 'Homebrew Nerd Font cask is undeclared'
 grep -Fqx 'cask "visual-studio-code"' "$source_root/Brewfile" \
     || fail 'Homebrew Visual Studio Code cask is undeclared'
-grep -Fqx 'cask "signal"' "$source_root/Brewfile" \
+grep -Fqx 'cask "signal"' "$source_root/packages/personal.Brewfile" \
     || fail 'Homebrew Signal cask is undeclared'
 grep -Fqx 'cask "slack"' "$source_root/Brewfile" \
     || fail 'Homebrew Slack cask is undeclared'
@@ -303,26 +304,50 @@ grep -Fq '07bd92f892457d0153d7fea53e838555f9753974a53a4d989d294b6e75c40104' \
     || fail 'nwg-displays source checksum is missing'
 grep -Fq "run_step 'Install nwg-displays' install_nwg_displays" "$source_root/scripts/install" \
     || fail 'Ubuntu setup does not install nwg-displays'
-grep -Fq 'app_id="^signal$"' "$linux_portable/.config/sway/conf.d/60-rules.conf" \
-    || fail 'Signal workspace assignment is missing'
-grep -Fq "workspace number \$ws10" \
-    "$linux_portable/.config/sway/conf.d/60-rules.conf" \
-    || fail 'Communication apps are not assigned to workspace 10'
-grep -Fq 'app_id="^slack$"' "$linux_portable/.config/sway/conf.d/60-rules.conf" \
-    || fail 'Slack workspace assignment is missing'
-grep -Fq "open -a Slack" "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace does not start Slack'
-grep -Fq "if.app-id = 'com.tinyspeck.slackmacgap'" \
-    "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace Slack workspace assignment is missing'
-grep -Fq 'open -a Signal' "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace does not start Signal'
+for home in "$linux_portable" "$linux_personal_arm"; do
+    require_absent "$home/.config/systemd/user/sway-signal.service"
+    require_absent "$home/.local/share/applications/signal-desktop.desktop"
+    if rg -n 'signal|start-pcloud' "$home/.config/sway/conf.d" "$home/.config/systemd/user/sway-session.target"; then
+        fail "unexpected Signal or pCloud startup in $home"
+    fi
+done
+for home in "$linux_portable" "$linux_personal" "$linux_personal_arm"; do
+    grep -Fq "assign [app_id=\"^slack\$\"] workspace number \$ws10" "$home/.config/sway/conf.d/60-rules.conf" \
+        || fail 'Slack workspace assignment is missing'
+    grep -Fq 'sway-slack.service' "$home/.config/systemd/user/sway-session.target" \
+        || fail 'Slack startup is missing'
+    if rg -n 'start-pcloud' "$home/.config/sway/conf.d"; then
+        fail "unexpected pCloud startup in $home"
+    fi
+done
+require_file "$linux_personal/.config/systemd/user/sway-signal.service"
+require_file "$linux_personal/.local/share/applications/signal-desktop.desktop"
+grep -Fq 'Wants=sway-signal.service' "$linux_personal/.config/systemd/user/sway-session.target" \
+    || fail 'personal Ubuntu does not start Signal'
+grep -Fq "assign [app_id=\"^signal\$\"] workspace number \$ws10" \
+    "$linux_personal/.config/sway/conf.d/60-rules.conf" \
+    || fail 'personal Ubuntu Signal workspace assignment is missing'
+python3 - "$mac_portable/.config/aerospace/aerospace.toml" \
+    "$mac_personal/.config/aerospace/aerospace.toml" <<'APPS'
+import sys
+import tomllib
+from pathlib import Path
+
+shared, personal = (tomllib.loads(Path(path).read_text()) for path in sys.argv[1:])
+slack = "com.tinyspeck.slackmacgap"
+signal = "org.whispersystems.signal-desktop"
+assert shared["after-startup-command"] == ["exec-and-forget open -a Slack"]
+assert personal["after-startup-command"] == [
+    "exec-and-forget open -a Slack", "exec-and-forget open -a Signal",
+]
+for config, apps in ((shared, {slack}), (personal, {slack, signal})):
+    rules = {rule["if"]["app-id"]: rule["run"] for rule in config["on-window-detected"] if "if" in rule}
+    assert rules == dict.fromkeys(apps, "move-node-to-workspace 10"), rules
+APPS
 if rg -n 'cloudflare|warp-taskbar' "$source_root/Brewfile" "$source_root/packages" \
     "$source_root/scripts/install" "$linux_portable/.config/sway" "$mac_portable/.config/aerospace"; then
     fail 'Cloudflare WARP should not be installed or configured'
 fi
-grep -Fq 'open -b com.pcloud.pcloud.macos' "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace does not start pCloud'
 ok 'platform dependency manifests'
 
 grep -Fq 'sway-datetime.service' \

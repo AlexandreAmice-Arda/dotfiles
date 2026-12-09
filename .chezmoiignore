@@ -90,8 +90,3 @@ Library/**
 {{- if ne .chezmoi.os "darwin" }}
 .local/libexec/appearance/macos.js
 {{- end }}
-
-{{- if ne .chezmoi.arch "amd64" }}
-.config/systemd/user/sway-signal.service
-.local/share/applications/signal-desktop.desktop
-{{- end }}

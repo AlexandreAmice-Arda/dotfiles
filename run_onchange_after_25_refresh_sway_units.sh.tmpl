@@ -10,6 +10,7 @@ systemctl --user show-environment >/dev/null 2>&1 || exit 0
 # process. Stop the old units before loading their replacements.
 # waybar: {{ include "private_dot_config/systemd/user/waybar.service" | sha256sum }}
 # swaync: {{ include "private_dot_config/systemd/user/swaync.service" | sha256sum }}
+# personal Signal autostart: {{ and (eq (index . "appSetup") "personal") (eq .chezmoi.arch "amd64") }}
 # target: {{ include "private_dot_config/systemd/user/sway-session.target.tmpl" | sha256sum }}
 for unit in sway-waybar.service sway-swaync.service; do
     if systemctl --user is-active --quiet "$unit"; then

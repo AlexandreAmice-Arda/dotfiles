@@ -1,3 +1,4 @@
+{{ if and (eq (index . "appSetup") "personal") (eq .chezmoi.arch "amd64") -}}
 [Desktop Entry]
 Name=Signal
 Exec=/opt/Signal/signal-desktop --password-store=gnome-libsecret %U
@@ -8,3 +9,4 @@ StartupWMClass=signal
 Comment=Private messaging from your desktop
 MimeType=x-scheme-handler/sgnl;x-scheme-handler/signalcaptcha;
 Categories=Network;InstantMessaging;Chat;
+{{ end -}}

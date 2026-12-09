@@ -399,6 +399,11 @@ if [ "$integrations_only" -eq 1 ]; then
     exit 0
 fi
 
+if [ "$session_only" -eq 0 ]; then
+    app_setup=$(chezmoi --source "$repo_dir" execute-template \
+        '{{ if eq (index . "appSetup") "personal" }}personal{{ else }}shared{{ end }}')
+fi
+
 case "$(uname -s)" in
     Darwin)
         if [ "$session_only" -eq 1 ]; then
@@ -420,7 +425,10 @@ case "$(uname -s)" in
             fi
         fi
         run_step 'Install Homebrew dependencies' brew bundle install --file "$repo_dir/Brewfile" --no-upgrade
-        run_step 'Install pCloud Drive' install_pcloud_macos
+        if [ "$app_setup" = personal ]; then
+            run_step 'Install Signal' brew bundle install --file "$repo_dir/packages/personal.Brewfile" --no-upgrade
+            run_step 'Install pCloud Drive' install_pcloud_macos
+        fi
         run_step 'Install Rust and Cargo' install_rust
         run_step 'Install Codex' install_codex
         finish_installation
@@ -553,16 +561,18 @@ run_step 'Install repository tools' sudo apt-get install -y software-properties-
 run_step 'Enable universe repository' sudo add-apt-repository -y universe
 run_step 'Configure VS Code repository' install_vscode_repository
 architecture=$(dpkg --print-architecture)
-if [ "$architecture" = amd64 ]; then
-    run_step 'Configure Signal repository' install_signal_repository
-else
-    printf 'Signal Desktop and pCloud Drive are unavailable on %s; skipping them.\n' "$architecture"
+if [ "$app_setup" = personal ]; then
+    if [ "$architecture" = amd64 ]; then
+        run_step 'Configure Signal repository' install_signal_repository
+    else
+        printf 'Signal Desktop and pCloud Drive are unavailable on %s; skipping them.\n' "$architecture"
+    fi
 fi
 
 run_step 'Refresh package lists' sudo apt-get update
 # shellcheck disable=SC2086
 run_step 'Install Ubuntu manifest packages' sudo apt-get install -y $packages
-if [ "$architecture" = amd64 ]; then
+if [ "$app_setup" = personal ] && [ "$architecture" = amd64 ]; then
     run_step 'Install Signal' sudo apt-get install -y signal-desktop
     run_step 'Install pCloud Drive' install_pcloud_linux
 fi

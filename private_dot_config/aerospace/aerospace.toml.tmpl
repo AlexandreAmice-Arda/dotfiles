@@ -6,8 +6,9 @@ auto-reload-config = true
 after-login-command = []
 after-startup-command = [
     'exec-and-forget open -a Slack',
+{{- if eq (index . "appSetup") "personal" }}
     'exec-and-forget open -a Signal',
-    'exec-and-forget open -b com.pcloud.pcloud.macos',
+{{- end }}
 ]
 
 enable-normalization-flatten-containers = false
@@ -92,9 +93,11 @@ run = 'layout tiling'
 if.app-id = 'com.tinyspeck.slackmacgap'
 run = 'move-node-to-workspace 10'
 
+{{ if eq (index . "appSetup") "personal" -}}
 [[on-window-detected]]
 if.app-id = 'org.whispersystems.signal-desktop'
 run = 'move-node-to-workspace 10'
+{{ end -}}
 
 [mode.resize.binding]
 h = 'resize width -50'
