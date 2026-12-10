@@ -1,4 +1,8 @@
 tap "nikitabobko/tap"
+tap "FelixKratz/formulae"
+
+brew "FelixKratz/formulae/sketchybar"
+brew "btop"
 
 brew "chezmoi"
 brew "atuin"

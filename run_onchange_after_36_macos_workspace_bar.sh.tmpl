@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/sh
+set -eu
+# config: {{ includeTemplate "private_dot_config/sketchybar/executable_sketchybarrc.tmpl" . | sha256sum }}
+# status: {{ includeTemplate "private_dot_config/sketchybar/executable_status.tmpl" . | sha256sum }}
+# workspaces: {{ includeTemplate "private_dot_config/sketchybar/executable_workspaces.tmpl" . | sha256sum }}
+[ "${CHEZMOI_DEST_DIR:-}" = "$HOME" ] || exit 0
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+brew services restart felixkratz/formulae/sketchybar
+defaults write -g _HIHideMenuBar -bool true
+killall SystemUIServer 2>/dev/null || true
+{{ end -}}

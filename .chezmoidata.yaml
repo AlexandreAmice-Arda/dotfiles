@@ -18,6 +18,7 @@ desktop:
   layout:
     gaps_inner: 6
     gaps_outer: 3
+    macos_bar_height: 27
     terminal_font_size: 11
     terminal_padding_x: 12
     terminal_padding_y: 10

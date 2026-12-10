@@ -1,0 +1,117 @@
+#!/bin/bash
+set -euo pipefail
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export LC_ALL=C
+
+case "${1:-}" in
+    cpu)
+        # The first iostat sample is since boot. The second covers one second.
+        usage=$(iostat -n 0 -c 2 -w 1 | awk 'NF == 6 && $3 ~ /^[0-9]+$/ {idle=$3} END {if (idle != "") print 100-idle}')
+        [[ -n $usage ]] && sketchybar --set cpu "label= $usage%"
+        ;;
+    memory)
+        total=$(sysctl -n hw.memsize)
+        usage=$(vm_stat | awk -v total="$total" '
+            NR == 1 {page=$8}
+            /Anonymous pages:/ {anonymous=$3+0}
+            /Pages purgeable:/ {purgeable=$3+0}
+            /Pages wired down:/ {wired=$4+0}
+            /Pages occupied by compressor:/ {compressed=$5+0}
+            END {
+                if (page > 0 && total > 0)
+                    printf "%.0f", 100 * (anonymous - purgeable + wired + compressed) * page / total
+            }')
+        [[ -n $usage ]] && sketchybar --set memory "label= $usage%"
+        ;;
+    battery)
+        status=$(pmset -g batt)
+        capacity=$(awk -F '[[:space:];%]+' '/InternalBattery/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9]+$/) {print $i; exit}}' <<< "$status")
+        if [[ -z $capacity ]]; then
+            sketchybar --set battery drawing=off
+            exit 0
+        fi
+        icon=''
+        color=0xff{{ .desktop.theme.foreground }}
+        if [[ $status == *"'AC Power'"* ]]; then
+            icon=''
+            color=0xff{{ .desktop.theme.green }}
+        elif (( capacity <= 12 )); then
+            icon=''
+            color=0xff{{ .desktop.theme.pink }}
+        elif (( capacity <= 25 )); then
+            icon=''
+            color=0xff{{ .desktop.theme.yellow }}
+        elif (( capacity <= 70 )); then
+            icon=''
+        fi
+        sketchybar --set battery drawing=on "label=$icon $capacity%" "label.color=$color"
+        ;;
+    volume)
+        settings=$(osascript -e 'get volume settings')
+        if [[ $settings == *'output muted:true'* ]]; then
+            sketchybar --set volume 'label='
+        elif [[ $settings =~ output\ volume:([0-9]+) ]]; then
+            sketchybar --set volume "label= ${BASH_REMATCH[1]}%"
+        else
+            sketchybar --set volume 'label='
+        fi
+        ;;
+    network)
+        routes=$(route -n get default 2>/dev/null || route -n get -inet6 default 2>/dev/null || true)
+        interface=$(awk '/interface:/ {print $2; exit}' <<< "$routes")
+        wifi=$(networksetup -listallhardwareports | awk '/^Hardware Port: Wi-Fi$/ {getline; print $2; exit}')
+        color=0xff{{ .desktop.theme.foreground_alt }}
+        case "$interface" in
+            '') label='󰖪'; color=0xff{{ .desktop.theme.pink }} ;;
+            utun*|ppp*|ipsec*) label='' ;;
+            "$wifi") label='' ;;
+            *) label='' ;;
+        esac
+        sketchybar --set network "label=$label" "label.color=$color"
+        ;;
+    bluetooth)
+        summary=$(system_profiler SPBluetoothDataType -json 2>/dev/null | jq -r '
+            (.SPBluetoothDataType[0] // {}) |
+            [.controller_properties.controller_state // "unknown", (.device_connected // [] | length)] |
+            @tsv') || exit 0
+        read -r state count <<< "$summary"
+        label=''
+        color=0xff{{ .desktop.theme.muted }}
+        if [[ $state == attrib_on ]]; then
+            color=0xff{{ .desktop.theme.foreground_alt }}
+            if (( count > 0 )); then
+                label=" $count"
+                color=0xff{{ .desktop.theme.cyan }}
+            fi
+        fi
+        sketchybar --set bluetooth "label=$label" "label.color=$color"
+        ;;
+    layout)
+        # Use the whole notch strip while the native menu bar auto-hides.
+        height={{ .desktop.layout.macos_bar_height }}
+        width=208
+        if [[ $(defaults read -g _HIHideMenuBar 2>/dev/null || true) == 1 ]]; then
+            geometry=$(osascript -l JavaScript <<'JXA' | jq -r '[.inset, .width] | @tsv'
+{{ include ".chezmoitemplates/macos-notched-display.js" -}}
+JXA
+)
+            read -r inset notch_width <<< "$geometry"
+            if [[ $inset =~ ^[0-9]+$ ]] && (( inset > 0 )); then
+                height=$inset
+                width=$((notch_width + 24))
+            fi
+        fi
+        sketchybar --bar "notch_display_height=$height" "notch_width=$width"
+        ;;
+    mode)
+        mode=$(aerospace list-modes --current 2>/dev/null) || mode=
+        drawing=off
+        if [[ $mode == resize ]]; then drawing=on; fi
+        sketchybar --set resize "drawing=$drawing"
+        ;;
+    monitor)
+        btop=$(command -v btop) || exit 0
+        open -na Ghostty --args -e "$btop"
+        ;;
+esac

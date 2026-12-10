@@ -4,6 +4,13 @@ start-at-login = true
 auto-reload-config = true
 
 after-login-command = []
+exec-on-workspace-change = [
+    '/bin/sh', '-c',
+    'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; if command -v sketchybar >/dev/null; then sketchybar --trigger aerospace_workspace_change; fi',
+]
+on-mode-changed = [
+    'exec-and-forget PATH=/opt/homebrew/bin:/usr/local/bin:$PATH sketchybar --trigger aerospace_mode_change',
+]
 after-startup-command = [
     'exec-and-forget open -a Slack',
 {{- if .personalApps }}
@@ -28,7 +35,18 @@ inner.horizontal = {{ .desktop.layout.gaps_inner }}
 inner.vertical = {{ .desktop.layout.gaps_inner }}
 outer.left = {{ .desktop.layout.gaps_outer }}
 outer.bottom = {{ .desktop.layout.gaps_outer }}
-outer.top = {{ .desktop.layout.gaps_outer }}
+{{- $notchedDisplay := "" }}
+{{- if and (lookPath "defaults") (lookPath "osascript") }}
+{{-   $notchedDisplay = trim (output "/bin/sh" "-c" `osascript -l JavaScript -e "$1" 2>/dev/null || true` "aerospace" (include ".chezmoitemplates/macos-notched-display.js")) }}
+{{- end }}
+{{- $gap := .desktop.layout.macos_bar_height }}
+{{- $display := fromJson (default `{"name":""}` $notchedDisplay) }}
+{{- if $display.name }}
+# The built-in display already reserves the notch area when the menu bar auto-hides.
+outer.top = [{ monitor.{{ $display.name | quote }} = 0 }, {{ $gap }}]
+{{- else }}
+outer.top = {{ $gap }}
+{{- end }}
 outer.right = {{ .desktop.layout.gaps_outer }}
 
 # Super is Command on macOS, matching Sway's Super modifier.
