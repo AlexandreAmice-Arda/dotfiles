@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Snapshot AeroSpace workspace assignments and restore them after AeroSpace starts.
+
+Hammerspoon runs this every few seconds with the AeroSpace server PID. For the
+first RESTORE_SECONDS of a launch, each run moves windows that have reopened
+since the previous run back to their saved workspaces. A window is placed at
+most once, so later moves are left alone. Saving resumes after that period, so
+reopening apps cannot overwrite the snapshot.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+RESTORE_SECONDS = 60
+FIELDS = ("window-id", "app-pid", "app-bundle-id", "window-title", "workspace")
+WINDOW_FORMAT = " ".join("%{" + field + "}" for field in FIELDS)
+PROJECT_APPS = frozenset({"com.microsoft.VSCode"})
+
+
+@dataclass(frozen=True)
+class Window:
+    id: int
+    pid: int
+    app: str
+    title: str
+    workspace: str
+
+    def live_identity(self):
+        return self.app, self.pid, self.id
+
+    def titled_identity(self):
+        return (self.app, self.title) if self.title else None
+
+    def to_row(self):
+        return dict(zip(FIELDS, (self.id, self.pid, self.app, self.title, self.workspace)))
+
+
+def decode_windows(raw):
+    if not isinstance(raw, list):
+        raise ValueError("expected an array of workspace windows")
+    windows = []
+    seen = set()
+    for row in raw:
+        if not isinstance(row, dict) or not set(FIELDS) <= row.keys():
+            raise ValueError("expected a window record")
+        window_id, pid, app, title, workspace = (row[field] for field in FIELDS)
+        if (type(window_id) is not int or window_id <= 0 or type(pid) is not int or pid <= 0
+                or not isinstance(app, str) or not app or not isinstance(title, str)
+                or not isinstance(workspace, str) or not workspace):
+            raise ValueError("invalid window record")
+        if window_id in seen:
+            raise ValueError("duplicate window ID")
+        seen.add(window_id)
+        windows.append(Window(window_id, pid, app, title, workspace))
+    return sorted(windows, key=lambda window: window.id)
+
+
+def aerospace(*args):
+    return subprocess.check_output(
+        ["aerospace", *args], text=True, stderr=subprocess.DEVNULL, timeout=5
+    )
+
+
+def read_windows():
+    rows = json.loads(aerospace("list-windows", "--all", "--json", "--format", WINDOW_FORMAT))
+    if isinstance(rows, list):
+        # Windows that are still opening can lack an app or a workspace.
+        rows = [row for row in rows
+                if not isinstance(row, dict) or (row.get("app-bundle-id") and row.get("workspace"))]
+    return decode_windows(rows)
+
+
+def read_snapshot(path):
+    try:
+        return decode_windows(json.loads(path.read_text()))
+    except (OSError, ValueError):
+        return None
+
+
+def group_by(windows, identity):
+    groups = defaultdict(list)
+    for window in windows:
+        key = identity(window)
+        if key is not None:
+            groups[key].append(window)
+    return groups
+
+
+def match_windows(saved, current, placed=()):
+    """Return (saved window ID or None, current window, saved workspace) for each placeable window.
+
+    placed holds (saved ID, current ID) pairs from earlier runs; those windows are skipped.
+    """
+    used_saved = {saved_id for saved_id, _ in placed}
+    used_current = {current_id for _, current_id in placed}
+    saved_left = {window for window in saved if window.id not in used_saved}
+    current_left = {window for window in current if window.id not in used_current}
+    matches = []
+    # Titles of reopened windows often change (a music player shows the current
+    # track), so an app with exactly one window before and after is matched last.
+    # Editors whose title names the project are left out: one window may now
+    # hold a different project that belongs on another workspace.
+    saved_apps = group_by(saved, lambda window: window.app)
+    current_apps = group_by(current, lambda window: window.app)
+
+    def sole_app(window):
+        app = window.app
+        if app in PROJECT_APPS:
+            return None
+        return app if len(saved_apps[app]) == len(current_apps[app]) == 1 else None
+
+    for identity in (Window.live_identity, Window.titled_identity, sole_app):
+        saved_groups = group_by(saved_left, identity)
+        current_groups = group_by(current_left, identity)
+        for key in saved_groups.keys() & current_groups.keys():
+            before, after = saved_groups[key], current_groups[key]
+            if len(before) == len(after) == 1:
+                saved_left.remove(before[0])
+                current_left.remove(after[0])
+                matches.append((before[0].id, after[0], before[0].workspace))
+
+    # When an app's windows all lived on one workspace, which window is which
+    # does not matter: send its unmatched windows there too.
+    for window in current_left:
+        workspaces = {before.workspace for before in saved_apps.get(window.app, ())}
+        if window.app not in PROJECT_APPS and len(workspaces) == 1:
+            matches.append((None, window, workspaces.pop()))
+    return matches
+
+
+def restore(plan):
+    for window_id, workspace in plan:
+        try:
+            aerospace("move-node-to-workspace", "--window-id", str(window_id), "--", workspace)
+        except (subprocess.SubprocessError, OSError) as error:
+            print(f"Could not restore window {window_id}: {error}", file=sys.stderr)
+
+
+def write_atomically(path, text):
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(text)
+            stream.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def write_snapshot(path, windows):
+    write_atomically(path, json.dumps([window.to_row() for window in windows], ensure_ascii=False))
+
+
+def read_launch(pid):
+    """Identify an AeroSpace launch, even across PID reuse, and report its age in seconds."""
+    started = subprocess.check_output(
+        ["/bin/ps", "-p", str(pid), "-o", "lstart="], text=True, env={**os.environ, "LC_ALL": "C"}
+    ).strip()
+    age = time.time() - time.mktime(time.strptime(started, "%a %b %d %H:%M:%S %Y"))
+    return f"{pid} {started}", age
+
+
+def read_progress(path, launch):
+    """Return (finished, placed pairs) for this launch's restore."""
+    try:
+        progress = json.loads(path.read_text())
+        if progress["launch"] == launch:
+            return bool(progress["finished"]), {tuple(pair) for pair in progress["placed"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return False, set()
+
+
+def run(state, launch, age):
+    snapshot, progress = state / "workspaces.json", state / "restore.json"
+    finished, placed = read_progress(progress, launch)
+    current = read_windows()
+    if finished:
+        if current != read_snapshot(snapshot):
+            write_snapshot(snapshot, current)
+        return
+    matches = match_windows(read_snapshot(snapshot) or [], current, placed)
+    restore(sorted((window.id, workspace) for _, window, workspace in matches
+                   if window.workspace != workspace))
+    placed.update((saved_id, window.id) for saved_id, window, _ in matches)
+    write_atomically(progress, json.dumps({
+        "launch": launch, "finished": age >= RESTORE_SECONDS, "placed": sorted(placed, key=str),
+    }))
+
+
+def main():
+    if len(sys.argv) != 2 or not sys.argv[1].isdecimal() or int(sys.argv[1]) <= 1:
+        raise SystemExit("usage: workspace-session AEROSPACE_PID")
+    try:
+        launch, age = read_launch(int(sys.argv[1]))
+    except subprocess.CalledProcessError:
+        raise SystemExit("AeroSpace is no longer running") from None
+    os.umask(0o077)
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "aerospace"
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    run(state, launch, age)
+
+
+if __name__ == "__main__":
+    main()

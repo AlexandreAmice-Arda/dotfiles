@@ -55,6 +55,7 @@ tests/**
 .local/bin/lock-desktop
 .local/bin/session-action
 .local/bin/start-sway
+.local/bin/start-sway-intel
 .local/bin/suspend-if-on-battery
 .local/libexec/waybar/desktop-temperature
 .local/bin/swaync
@@ -72,6 +73,8 @@ tests/**
 # macOS AeroSpace target.
 {{- if ne .chezmoi.os "darwin" }}
 20_macos_dock.sh
+.local/libexec/aerospace
+.local/libexec/aerospace/**
 .local/bin/desktop-commands
 .config/aerospace
 .config/aerospace/**
@@ -86,13 +89,4 @@ Library/**
 # Native appearance adapters are platform-specific.
 {{- if ne .chezmoi.os "darwin" }}
 .local/libexec/appearance/macos.js
-{{- end }}
-
-{{- if ne .chezmoi.arch "amd64" }}
-.config/systemd/user/sway-signal.service
-.local/share/applications/signal-desktop.desktop
-{{- end }}
-
-{{- if not .isAmiceWorkstation }}
-.local/bin/start-sway-intel
 {{- end }}

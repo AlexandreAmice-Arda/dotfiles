@@ -1,5 +1,7 @@
+{{ if .personalApps -}}
 [Desktop Entry]
 Name=Signal
+TryExec=/opt/Signal/signal-desktop
 Exec=/opt/Signal/signal-desktop --password-store=gnome-libsecret %U
 Terminal=false
 Type=Application
@@ -8,3 +10,4 @@ StartupWMClass=signal
 Comment=Private messaging from your desktop
 MimeType=x-scheme-handler/sgnl;x-scheme-handler/signalcaptcha;
 Categories=Network;InstantMessaging;Chat;
+{{ end -}}

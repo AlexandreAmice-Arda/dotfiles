@@ -41,7 +41,7 @@ require_file "$HOME/.local/bin/terminal-main"
 require_file "$HOME/.local/bin/suspend-if-on-battery"
 require_file /usr/libexec/polkit-mate-authentication-agent-1
 require_file /usr/bin/code
-{{ if eq .chezmoi.arch "amd64" -}}
+{{ if and .personalApps (eq .chezmoi.arch "amd64") -}}
 require_file /opt/Signal/signal-desktop
 require_file "$HOME/.local/opt/pcloud/pCloud.AppImage"
 {{ end -}}
@@ -130,7 +130,7 @@ fi
 
 if [ -n "${SWAYSOCK:-}" ] && command -v systemctl >/dev/null 2>&1; then
     session_units='waybar swaync sway-idle sway-display-layouts sway-nm-applet sway-polkit-agent sway-blueman-applet sway-slack'
-{{ if eq .chezmoi.arch "amd64" -}}
+{{ if and .personalApps (eq .chezmoi.arch "amd64") -}}
     session_units="$session_units sway-signal"
 {{ end -}}
     for unit in $session_units; do

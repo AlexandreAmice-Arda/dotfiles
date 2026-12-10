@@ -10,14 +10,14 @@ warn() { printf 'warning %s\n' "$*" >&2; }
 fail() { printf 'error   %s\n' "$*" >&2; exit 1; }
 
 materialize() {
-    local label=$1 os=$2 profile=$3 home override
+    local os=$1 personal=${2:-false} arch=${3:-amd64} label home override
+    label="$os-$arch-personal-$personal"
     home="$work_dir/$label/home"
     mkdir -p "$home"
     override=$(jq -nc \
-        --arg os "$os" --arg arch "amd64" --arg home "$home" --arg profile "$profile" \
-        '{desktopProfile:$profile, gitName:"Validation User",
+        --arg os "$os" --arg arch "$arch" --arg home "$home" --argjson personal "$personal" \
+        '{personalApps:$personal, gitName:"Validation User",
           gitEmail:"validation@example.invalid",
-          isAmiceWorkstation:($os == "linux" and $profile == "amice-workstation"),
           chezmoi:{os:$os, arch:$arch, homeDir:$home}}')
 
     chezmoi --source "$source_root" --destination "$home" \
@@ -42,77 +42,60 @@ require_file() {
 }
 
 require_absent() {
-    { [ ! -e "$1" ] && [ ! -L "$1" ]; } || fail "platform/profile leak: $1"
+    { [ ! -e "$1" ] && [ ! -L "$1" ]; } || fail "platform leak: $1"
 }
 
-linux_portable=$(materialize linux-portable linux portable | tail -n 1)
-linux_workstation=$(materialize linux-workstation linux amice-workstation | tail -n 1)
-mac_portable=$(materialize mac-portable darwin portable | tail -n 1)
+linux_portable=$(materialize linux | tail -n 1)
+mac_portable=$(materialize darwin | tail -n 1)
+linux_personal=$(materialize linux true | tail -n 1)
+linux_personal_arm=$(materialize linux true arm64 | tail -n 1)
+mac_personal=$(materialize darwin true arm64 | tail -n 1)
 
-# Profile and platform boundaries are part of the contract, not merely syntax.
+# Platform boundaries are part of the contract, not merely syntax.
 require_absent "$linux_portable/.config/sway/scripts/apply-outputs"
-require_absent "$linux_workstation/.config/sway/scripts/apply-outputs"
-require_absent "$linux_workstation/.config/terminator"
 require_absent "$linux_portable/.config/kanshi"
 require_absent "$linux_portable/.config/systemd/user/sway-kanshi.service"
-require_absent "$linux_workstation/.config/kanshi"
-require_absent "$linux_workstation/.config/systemd/user/sway-kanshi.service"
 require_file "$linux_portable/.config/sway/display-layouts.json"
-require_file "$linux_workstation/.config/sway/display-layouts.json"
 require_file "$linux_portable/.local/bin/display-layouts"
-require_file "$linux_workstation/.local/bin/display-layouts"
 require_file "$linux_portable/.config/systemd/user/sway-display-layouts.service"
-require_file "$linux_workstation/.config/systemd/user/sway-display-layouts.service"
 require_file "$linux_portable/.config/systemd/user/sway-datetime.service"
-require_file "$linux_workstation/.config/systemd/user/sway-datetime.service"
 require_file "$linux_portable/.config/systemd/user/sway-geoclue-agent.service"
-require_file "$linux_workstation/.config/systemd/user/sway-geoclue-agent.service"
 require_file "$linux_portable/.config/systemd/user/sway-timezone-refresh.path"
-require_file "$linux_workstation/.config/systemd/user/sway-timezone-refresh.path"
 require_file "$linux_portable/.config/systemd/user/sway-timezone-refresh.service"
-require_file "$linux_workstation/.config/systemd/user/sway-timezone-refresh.service"
 require_file "$linux_portable/.config/sway/scripts/output-profile-applied"
-require_file "$linux_workstation/.config/sway/scripts/output-profile-applied"
-require_file "$linux_portable/.config/sway/scripts/start-pcloud"
-require_file "$linux_workstation/.config/sway/scripts/start-pcloud"
-require_absent "$linux_workstation/.config/sway/scripts/arrange-code-windows"
-require_absent "$linux_workstation/.config/sway/scripts/start-work-session"
-require_file "$linux_workstation/.config/systemd/user/sway-signal.service"
-require_file "$linux_workstation/.config/systemd/user/sway-slack.service"
-require_file "$linux_workstation/.local/bin/slack"
-require_file "$linux_portable/.config/systemd/user/sway-signal.service"
+require_absent "$linux_portable/.config/sway/scripts/start-pcloud"
 require_file "$linux_portable/.config/systemd/user/sway-slack.service"
 require_file "$linux_portable/.local/bin/slack"
-require_file "$linux_portable/.local/share/applications/signal-desktop.desktop"
+[ -x "$mac_portable/.local/libexec/aerospace/workspace-session" ] \
+    || fail 'AeroSpace workspace-session helper is missing or not executable'
+require_file "$mac_portable/.hammerspoon/workspace-session.lua"
+require_absent "$linux_portable/.local/libexec/aerospace"
 require_file "$mac_portable/.config/aerospace/aerospace.toml"
 require_file "$mac_portable/.config/ghostty/config.ghostty"
 require_file "$mac_portable/Library/Application Support/Code/User/keybindings.json"
 require_absent "$linux_portable/Library"
-require_absent "$linux_workstation/Library"
 require_file "$mac_portable/.zshrc"
 require_absent "$mac_portable/.config/sway"
 for unit in waybar swaync; do
-    for home in "$linux_portable" "$linux_workstation"; do
-        require_file "$home/.config/systemd/user/$unit.service"
-        [ ! -L "$home/.config/systemd/user/$unit.service" ] \
-            || fail "$unit.service should be a normal unit, not a mask"
-        require_absent "$home/.config/systemd/user/sway-$unit.service"
-        grep -Fq "$unit.service" "$home/.config/systemd/user/sway-session.target" \
-            || fail "$unit.service is not part of the Sway session"
-    done
+    require_file "$linux_portable/.config/systemd/user/$unit.service"
+    [ ! -L "$linux_portable/.config/systemd/user/$unit.service" ] \
+        || fail "$unit.service should be a normal unit, not a mask"
+    require_absent "$linux_portable/.config/systemd/user/sway-$unit.service"
+    grep -Fq "$unit.service" "$linux_portable/.config/systemd/user/sway-session.target" \
+        || fail "$unit.service is not part of the Sway session"
     require_absent "$mac_portable/.config/systemd/user/$unit.service"
 done
 require_absent "$mac_portable/.config/kanshi"
 require_absent "$mac_portable/.config/terminator"
 for helper in display-layouts focus-notification-app focus-or-launch focus-pcloud start-sway \
-    suspend-if-on-battery; do
+    start-sway-intel suspend-if-on-battery; do
     require_file "$linux_portable/.local/bin/$helper"
     require_absent "$mac_portable/.local/bin/$helper"
 done
 require_absent "$mac_portable/.local/share/applications/signal-desktop.desktop"
-ok 'platform and profile boundaries'
+ok 'platform boundaries'
 
-for home in "$linux_portable" "$linux_workstation" "$mac_portable"; do
+for home in "$linux_portable" "$mac_portable"; do
     require_absent "$home/docs"
     require_absent "$home/scripts"
     require_absent "$home/tests"
@@ -171,9 +154,7 @@ if "time" in config:
     raise SystemExit("Starship time module must remain omitted")
 PY
 require_file "$linux_portable/.local/libexec/waybar/desktop-temperature"
-require_file "$linux_workstation/.local/libexec/waybar/desktop-temperature"
 require_absent "$linux_portable/.local/bin/desktop-temperature"
-require_absent "$linux_workstation/.local/bin/desktop-temperature"
 require_absent "$mac_portable/.local/libexec/waybar/desktop-temperature"
 expected_wallpaper="$linux_portable/.local/share/tokyo-night/wallpapers/midnight.png"
 [[ $(readlink "$linux_portable/.local/state/tokyo-night/wallpaper.png") == "$expected_wallpaper" ]] \
@@ -293,7 +274,7 @@ grep -Fqx 'cask "font-jetbrains-mono-nerd-font"' "$source_root/Brewfile" \
     || fail 'Homebrew Nerd Font cask is undeclared'
 grep -Fqx 'cask "visual-studio-code"' "$source_root/Brewfile" \
     || fail 'Homebrew Visual Studio Code cask is undeclared'
-grep -Fqx 'cask "signal"' "$source_root/Brewfile" \
+grep -Fqx 'cask "signal"' "$source_root/packages/personal.Brewfile" \
     || fail 'Homebrew Signal cask is undeclared'
 grep -Fqx 'cask "slack"' "$source_root/Brewfile" \
     || fail 'Homebrew Slack cask is undeclared'
@@ -324,62 +305,95 @@ grep -Fq '07bd92f892457d0153d7fea53e838555f9753974a53a4d989d294b6e75c40104' \
     || fail 'nwg-displays source checksum is missing'
 grep -Fq "run_step 'Install nwg-displays' install_nwg_displays" "$source_root/scripts/install" \
     || fail 'Ubuntu setup does not install nwg-displays'
-for home in "$linux_portable" "$linux_workstation"; do
-    grep -Fq 'app_id="^signal$"' "$home/.config/sway/conf.d/60-rules.conf" \
-        || fail 'Signal workspace assignment is missing'
-    grep -Fq "workspace number \$ws10" \
-        "$home/.config/sway/conf.d/60-rules.conf" \
-        || fail 'Communication apps are not assigned to workspace 10'
-    grep -Fq 'app_id="^slack$"' "$home/.config/sway/conf.d/60-rules.conf" \
+require_absent "$linux_portable/.config/systemd/user/sway-signal.service"
+require_absent "$linux_portable/.local/share/applications/signal-desktop.desktop"
+require_absent "$linux_portable/.config/sway/scripts/start-pcloud"
+if rg -n 'signal|start-pcloud' "$linux_portable/.config/sway/conf.d" \
+    "$linux_portable/.config/systemd/user/sway-session.target"; then
+    fail 'unexpected Signal or pCloud startup without personal apps'
+fi
+for home in "$linux_portable" "$linux_personal" "$linux_personal_arm"; do
+    grep -Fq "assign [app_id=\"^slack\$\"] workspace number \$ws10" "$home/.config/sway/conf.d/60-rules.conf" \
         || fail 'Slack workspace assignment is missing'
+    grep -Fq 'sway-slack.service' "$home/.config/systemd/user/sway-session.target" \
+        || fail 'Slack startup is missing'
 done
-grep -Fq "open -a Slack" "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace does not start Slack'
-grep -Fq "if.app-id = 'com.tinyspeck.slackmacgap'" \
-    "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace Slack workspace assignment is missing'
-grep -Fq 'open -a Signal' "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace does not start Signal'
+# Personal startup files skip themselves where the installer could not provide the app.
+grep -Fqx 'ConditionPathExists=/opt/Signal/signal-desktop' \
+    "$linux_personal_arm/.config/systemd/user/sway-signal.service" \
+    || fail 'Signal startup does not require an installed Signal'
+grep -Fqx 'TryExec=/opt/Signal/signal-desktop' \
+    "$linux_personal_arm/.local/share/applications/signal-desktop.desktop" \
+    || fail 'Signal launcher entry does not require an installed Signal'
+# shellcheck disable=SC2016 # Match the literal shell text.
+grep -Fq '[ -x "$pcloud_appimage" ] || exit 0' "$linux_personal_arm/.config/sway/scripts/start-pcloud" \
+    || fail 'pCloud startup does not require an installed AppImage'
+[ -x "$linux_personal/.config/sway/scripts/start-pcloud" ] \
+    || fail 'personal Ubuntu is missing the pCloud launcher'
+bash -n "$linux_personal/.config/sway/scripts/start-pcloud"
+grep -Fxq 'exec ~/.config/sway/scripts/start-pcloud' "$linux_personal/.config/sway/conf.d/20-session.conf" \
+    || fail 'personal Ubuntu does not start pCloud'
+require_file "$linux_personal/.config/systemd/user/sway-signal.service"
+require_file "$linux_personal/.local/share/applications/signal-desktop.desktop"
+grep -Fq 'Wants=sway-signal.service' "$linux_personal/.config/systemd/user/sway-session.target" \
+    || fail 'personal Ubuntu does not start Signal'
+grep -Fq "assign [app_id=\"^signal\$\"] workspace number \$ws10" \
+    "$linux_personal/.config/sway/conf.d/60-rules.conf" \
+    || fail 'personal Ubuntu Signal workspace assignment is missing'
+python3 - "$mac_portable/.config/aerospace/aerospace.toml" \
+    "$mac_personal/.config/aerospace/aerospace.toml" <<'APPS'
+import sys
+import tomllib
+from pathlib import Path
+
+shared, personal = (tomllib.loads(Path(path).read_text()) for path in sys.argv[1:])
+slack = "com.tinyspeck.slackmacgap"
+signal = "org.whispersystems.signal-desktop"
+assert shared["after-startup-command"] == ["exec-and-forget open -a Slack"]
+assert personal["after-startup-command"] == [
+    "exec-and-forget open -a Slack", "exec-and-forget open -a Signal",
+    "exec-and-forget open -b com.pcloud.pcloud.macos",
+]
+for config, apps in ((shared, {slack}), (personal, {slack, signal})):
+    rules = {rule["if"]["app-id"]: rule["run"] for rule in config["on-window-detected"] if "if" in rule}
+    assert rules == dict.fromkeys(apps, "move-node-to-workspace 10"), rules
+APPS
 if rg -n 'cloudflare|warp-taskbar' "$source_root/Brewfile" "$source_root/packages" \
     "$source_root/scripts/install" "$linux_portable/.config/sway" "$mac_portable/.config/aerospace"; then
     fail 'Cloudflare WARP should not be installed or configured'
 fi
-grep -Fq 'open -b com.pcloud.pcloud.macos' "$mac_portable/.config/aerospace/aerospace.toml" \
-    || fail 'AeroSpace does not start pCloud'
 ok 'platform dependency manifests'
 
-for home in "$linux_portable" "$linux_workstation"; do
-    grep -Fq 'sway-datetime.service' \
-        "$home/.config/systemd/user/sway-session.target" \
-        || fail 'automatic time-zone service is not part of the Sway session'
-    grep -Fq 'XDG_CURRENT_DESKTOP=GNOME gnome-control-center system datetime' \
-        "$home/.config/sway/scripts/system-menu" \
-        || fail 'Sway control center does not launch GNOME date and time settings'
-    for profile in Office Home Mobile; do
-        jq -e --arg profile "$profile" \
-            '.profiles | any(.label == $profile)' \
-            "$home/.config/sway/display-layouts.json" >/dev/null \
-            || fail "missing migrated display profile: $profile"
-    done
-    grep -Fq 'display-layouts daemon' \
-        "$home/.config/systemd/user/sway-display-layouts.service" \
-        || fail 'display layout daemon is not supervised by systemd'
-    grep -Fq 'sway-display-layouts.service' \
-        "$home/.config/systemd/user/sway-session.target" \
-        || fail 'display layout daemon is not part of the Sway session'
-    grep -Fq 'display-layouts" gui' \
-        "$home/.config/sway/scripts/system-menu" \
-        || fail 'Sway control center does not launch the display layout GUI'
-    if grep -Eq '^workspace .* output ' "$home/.config/sway/conf.d/40-workspaces.conf"; then
-        fail 'static workspace output rules conflict with display-layouts'
-    fi
+grep -Fq 'sway-datetime.service' \
+    "$linux_portable/.config/systemd/user/sway-session.target" \
+    || fail 'automatic time-zone service is not part of the Sway session'
+grep -Fq 'XDG_CURRENT_DESKTOP=GNOME gnome-control-center system datetime' \
+    "$linux_portable/.config/sway/scripts/system-menu" \
+    || fail 'Sway control center does not launch GNOME date and time settings'
+for profile in Office Home Mobile; do
+    jq -e --arg profile "$profile" \
+        '.profiles | any(.label == $profile)' \
+        "$linux_portable/.config/sway/display-layouts.json" >/dev/null \
+        || fail "missing migrated display profile: $profile"
 done
+grep -Fq 'display-layouts daemon' \
+    "$linux_portable/.config/systemd/user/sway-display-layouts.service" \
+    || fail 'display layout daemon is not supervised by systemd'
 grep -Fq 'sway-display-layouts.service' \
-    "$linux_workstation/.config/sway/scripts/reload-desktop" \
+    "$linux_portable/.config/systemd/user/sway-session.target" \
+    || fail 'display layout daemon is not part of the Sway session'
+grep -Fq 'display-layouts" gui' \
+    "$linux_portable/.config/sway/scripts/system-menu" \
+    || fail 'Sway control center does not launch the display layout GUI'
+if grep -Eq '^workspace .* output ' "$linux_portable/.config/sway/conf.d/40-workspaces.conf"; then
+    fail 'static workspace output rules conflict with display-layouts'
+fi
+grep -Fq 'sway-display-layouts.service' \
+    "$linux_portable/.config/sway/scripts/reload-desktop" \
     || fail 'Sway reload does not restart the display layout manager'
 ok 'GUI-managed display layout profiles'
 
-for home in "$linux_portable" "$linux_workstation"; do
+for home in "$linux_portable" "$linux_personal"; do
     require_file "$home/.local/state/tokyo-night/foot-opacity.ini"
     grep -Fq '[colors-dark]' "$home/.config/foot/foot.ini" \
         || fail "Foot dark palette section is missing in $home"
@@ -419,8 +433,8 @@ done
 ok 'Linux configs and shell syntax'
 
 keybinding_catalog=$(
-    SWAY_CONFIG_PATH="$linux_workstation/.config/sway/config" \
-        "$linux_workstation/.config/sway/scripts/keybindings" --print
+    SWAY_CONFIG_PATH="$linux_portable/.config/sway/config" \
+        "$linux_portable/.config/sway/scripts/keybindings" --print
 )
 for expected_entry in \
     'Open a plain terminal without tmux' \
@@ -443,10 +457,10 @@ do
         || fail "missing command-palette entry: $expected_entry"
 done
 ok 'Sway command palette includes generated fragments and terminal references'
-python3 "$source_root/tests/check_sway_palette.py" "$linux_portable" "$linux_workstation"
+python3 "$source_root/tests/check_sway_palette.py" "$linux_portable"
 
 if rg -n 'bindsym[[:space:]]+\$mod\+[^[:space:]]*(Return|space)' \
-    "$linux_workstation/.config/sway/conf.d/50-keybindings.conf"
+    "$linux_portable/.config/sway/conf.d/50-keybindings.conf"
 then
     fail 'Kinesis-incompatible Super chord uses Return or Space'
 fi
@@ -674,26 +688,25 @@ ok 'macOS configs and shell syntax'
 if command -v systemd-analyze >/dev/null 2>&1; then
     unit_dir="$work_dir/units"
     mkdir -p "$unit_dir"
-    for unit in \
-        "$linux_portable/.config/systemd/user/"*.service \
-        "$linux_portable/.config/systemd/user/"sway-*.path \
-        "$linux_portable/.config/systemd/user/sway-session.target"
-    do
-        unit_home=$linux_portable
-        case "$unit" in
-            "$linux_workstation"/*) unit_home=$linux_workstation ;;
-        esac
-        # systemd expands %h through the account database, not $HOME. Point
-        # verifier-only copies at the clean-room home it is actually checking.
-        # The parser check does not run externally installed Cargo binaries.
-        sed \
-            -e "s|%h|$unit_home|g" \
-            -e 's|^ExecStart=.*/display-layouts daemon$|ExecStart=/bin/true|' \
-            -e 's|^ExecStart=.*/.cargo/bin/automatic-timezoned$|ExecStart=/bin/true|' \
-            "$unit" > "$unit_dir/${unit##*/}"
+    for unit_home in "$linux_portable" "$linux_personal"; do
+        rm -f "$unit_dir/"*
+        for unit in \
+            "$unit_home/.config/systemd/user/"*.service \
+            "$unit_home/.config/systemd/user/"sway-*.path \
+            "$unit_home/.config/systemd/user/sway-session.target"
+        do
+            # systemd expands %h through the account database, not $HOME. Point
+            # verifier-only copies at the clean-room home it is actually checking.
+            # The parser check does not run externally installed Cargo binaries.
+            sed \
+                -e "s|%h|$unit_home|g" \
+                -e 's|^ExecStart=.*/display-layouts daemon$|ExecStart=/bin/true|' \
+                -e 's|^ExecStart=.*/.cargo/bin/automatic-timezoned$|ExecStart=/bin/true|' \
+                "$unit" > "$unit_dir/${unit##*/}"
+        done
+        SYSTEMD_UNIT_PATH="$unit_dir:/usr/lib/systemd/user" \
+            systemd-analyze --user verify "$unit_dir/"*
     done
-    SYSTEMD_UNIT_PATH="$unit_dir:/usr/lib/systemd/user" \
-        systemd-analyze --user verify "$unit_dir/"*
     ok 'systemd user units'
 else
     warn 'systemd-analyze unavailable; skipped unit parser'
@@ -704,7 +717,7 @@ if command -v shellcheck >/dev/null 2>&1; then
         case $(head -n 1 "$script") in
             '#!'*sh*) shellcheck "$script" ;;
         esac
-    done < <(find "$linux_workstation" "$mac_portable" -type f -perm -u+x -print0)
+    done < <(find "$linux_personal" "$mac_personal" -type f -perm -u+x -print0)
     shellcheck "$source_root/scripts/check-ubuntu" \
         "$source_root/scripts/install" \
         "$source_root/tests/validate-desktop"
@@ -718,7 +731,8 @@ python3 -B -m unittest "$source_root/tests/test_display_layouts.py" \
     "$source_root/tests/test_appearance.py" \
     "$source_root/tests/test_install.py" \
     "$source_root/tests/test_sway_session.py" \
-    "$source_root/tests/test_notification_focus.py"
+    "$source_root/tests/test_notification_focus.py" \
+    "$source_root/tests/test_aerospace_session.py"
 ok 'display layout, macOS palette, and appearance unit tests'
 
 personal_pattern='/home/(amice|demo)|PH5NY1BH326L|H7YCC6B70Y1S|6N45XC3'
@@ -729,19 +743,6 @@ if rg -n "$personal_pattern" "$linux_portable" "$mac_portable" \
     fail 'personal or workstation-specific data leaked into a portable target'
 fi
 ok 'portable targets contain no known workstation paths or display identities'
-
-if rg -n --hidden \
-    --glob '!**/.git/**' \
-    --glob '!docs/**' \
-    --glob '!README.md' \
-    --glob '!.chezmoi.toml.tmpl' \
-    --glob '!tests/**' \
-    '\.desktopProfile[^\n]*amice-workstation|amice-workstation[^\n]*\.desktopProfile' \
-    "$source_root"
-then
-    fail 'literal workstation profile comparison exists outside the config initializer or documentation'
-fi
-ok 'workstation gates use the derived isAmiceWorkstation predicate'
 
 git -C "$source_root" diff --check
 git -C "$source_root" diff --cached --check

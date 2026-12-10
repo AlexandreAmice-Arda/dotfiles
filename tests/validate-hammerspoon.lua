@@ -2,6 +2,9 @@
 -- Exercise routing without posting keys to real apps or touching the clipboard.
 local callback
 local frontApp
+local tick, powerEvent, now = nil, nil, 1000
+local timerStopped, powerWatcherStopped = false, false
+local sessionApp, sessionTasks, workerError = nil, {}, nil
 local posted = {}
 local codes = {}
 for i, key in ipairs({
@@ -20,11 +23,54 @@ end
 local function app(id)
     return {bundleID = function() return id end}
 end
+local function aeroSpace(pid)
+    return {bundleID = function() return "bobko.aerospace" end, pid = function() return pid end}
+end
 local gui = app("com.apple.TextEdit")
 frontApp = gui
 hs = {
     autoLaunch = function() end,
-    application = {frontmostApplication = function() return frontApp end},
+    fs = {attributes = function(path)
+        if path:match("/workspace%-session$") then return {} end
+    end},
+    application = {
+        frontmostApplication = function() return frontApp end,
+        get = function(id)
+            assert(id == "bobko.aerospace")
+            return sessionApp
+        end,
+    },
+    caffeinate = {watcher = {
+        systemWillPowerOff = 1,
+        new = function(fn)
+            powerEvent = fn
+            return {
+                start = function(self) return self end,
+                stop = function() powerWatcherStopped = true end,
+            }
+        end,
+    }},
+    task = {new = function(command, completion, args)
+        assert(command == "/usr/bin/env" and args[2]:match("/workspace%-session$"))
+        return {
+            complete = completion,
+            start = function(self)
+                self.pid = tonumber(args[3])
+                sessionTasks[#sessionTasks + 1] = self
+                return self
+            end,
+            terminate = function(self) self.terminated = true end,
+        }
+    end},
+    timer = {
+        secondsSinceEpoch = function() return now end,
+        doEvery = function(seconds, fn)
+            assert(seconds == 3)
+            tick = fn
+            return {stop = function() timerStopped = true end}
+        end,
+    },
+    logger = {new = function() return {e = function(message) workerError = message end} end},
     keycodes = {map = codes},
     eventtap = {
         event = {types = {keyDown = 10, keyUp = 11, scrollWheel = 22},
@@ -57,7 +103,34 @@ local function event(key, flags, kind)
     end
     return e
 end
+package.path = "private_dot_hammerspoon/?.lua;" .. package.path
+sessionApp = aeroSpace(101)
 assert(loadfile("private_dot_hammerspoon/init.lua"))()
+tick()
+assert(#sessionTasks == 1 and sessionTasks[1].pid == 101)
+tick()
+assert(#sessionTasks == 1, "a run must finish before the next one starts")
+sessionTasks[1].complete(1, "", "snapshot failed")
+assert(workerError == "snapshot failed")
+sessionApp = aeroSpace(102)
+tick()
+assert(#sessionTasks == 2 and sessionTasks[2].pid == 102, "each run targets the current launch")
+powerEvent(hs.caffeinate.watcher.systemWillPowerOff)
+assert(sessionTasks[2].terminated, "logout must stop the in-flight run")
+sessionTasks[2].complete(15, "", "")
+tick()
+assert(#sessionTasks == 2, "logout must pause snapshots")
+sessionApp = nil
+now = now + 121
+tick()
+assert(#sessionTasks == 2, "no run without AeroSpace")
+sessionApp = aeroSpace(103)
+tick()
+assert(#sessionTasks == 3, "a cancelled logout resumes snapshots")
+hs.shutdownCallback()
+assert(timerStopped and powerWatcherStopped and sessionTasks[3].terminated)
+print("AeroSpace snapshots run one at a time and pause at logout")
+
 local function chord(key, flags, targetKey, targetFlags, native)
     posted = {}
     local down = event(key, flags)

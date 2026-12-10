@@ -1,3 +1,5 @@
+# Default for configs that predate the init prompt; the chezmoi config overrides it.
+personalApps: false
 desktop:
   support:
     ubuntu_minimum: "24.04"

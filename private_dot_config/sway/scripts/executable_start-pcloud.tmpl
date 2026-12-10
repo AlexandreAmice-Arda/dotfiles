@@ -1,3 +1,4 @@
+{{ if .personalApps -}}
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -13,3 +14,4 @@ fi
 pcloud_appimage="$HOME/.local/opt/pcloud/pCloud.AppImage"
 [ -x "$pcloud_appimage" ] || exit 0
 exec "$pcloud_appimage"
+{{ end -}}

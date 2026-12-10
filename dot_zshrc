@@ -9,6 +9,10 @@ alias ll='ls -alF'
 alias la='ls -A'
 alias l='ls -CF'
 
+if [ -r "$HOME/.config/shell/common.sh" ]; then
+    . "$HOME/.config/shell/common.sh"
+fi
+
 autoload -Uz compinit && compinit
 
 if command -v herdr >/dev/null 2>&1; then

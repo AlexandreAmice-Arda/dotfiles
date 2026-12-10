@@ -6,7 +6,7 @@ renders an AeroSpace desktop from shared Tokyo Night theme, direction, and
 workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
 13+.
 
-## Quick Start
+## Ubuntu setup
 
 1. Install Git, gh, and chezmoi.
 
@@ -21,7 +21,8 @@ workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
    gh auth login
    ```
 
-3. Get the dotfiles and follow the system prompts.
+3. Initialize chezmoi. Answer yes at the **Install personal apps** prompt on a
+   machine where you want Signal and pCloud Drive. The default is no.
 
    ```sh
    chezmoi init AlexandreAmice/dotfiles
@@ -64,9 +65,6 @@ workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
 
 Atuin credentials, encryption keys, and history are deliberately not deployed.
 
-Choose `portable` for an ordinary machine. Choose `amice-workstation` only on
-the original Ubuntu workstation.
-
 The Ubuntu installer updates the existing **Sway** login entry to use the
 portable launcher and removes the older Intel trial and dotfiles entries.
 Its launcher detects GPU drivers and connected monitors at each login. With
@@ -83,13 +81,10 @@ system files. Startup diagnostics are saved to
 the previous attempt retained as `session.previous.log`. NVIDIA support remains
 experimental; configuration validation does not verify real display startup.
 
-Existing checkouts upgrading to this layout must run `chezmoi init` once to
-regenerate the derived `isAmiceWorkstation` config value before applying.
-
-### macOS
+## macOS setup
 
 Install [Homebrew](https://brew.sh) first. If this is a new checkout, bootstrap
-chezmoi and GitHub access before initializing the portable profile:
+chezmoi and GitHub access before initializing the dotfiles:
 
 ```sh
 brew install git gh chezmoi
@@ -97,7 +92,8 @@ gh auth login
 chezmoi init AlexandreAmice/dotfiles
 ```
 
-Install the dependencies, apply, and verify:
+Answer the **Install personal apps** prompt (the default is no), then install,
+apply, and verify:
 
 ```sh
 cd "$(chezmoi source-path)"
@@ -127,18 +123,33 @@ installer in an interactive terminal. For Slack specifically, run
 GitHub credentials, application histories, and caches are deliberately
 machine-local.
 
-Signal and pCloud remain part of the personal setup. Ubuntu installs Signal
-from its official apt repository and the verified pCloud AppImage on amd64.
-macOS installs Signal through Homebrew and pCloud from the official universal
-package, checking its signature and Apple's install assessment first. Existing
-pCloud installations are reused. Application accounts and sync data stay local.
+## Desktop apps on Ubuntu and macOS
 
-On macOS, open pCloud after installation and follow its
-[Drive setup instructions](https://www.pcloud.com/how-to-install-pcloud-drive-mac-os.html).
-Enabling its filesystem extension requires native system approval; the installer
-does not change macOS security settings. AeroSpace starts Signal, Slack, and
-pCloud; Signal and Slack are assigned to workspace 10. Cloudflare WARP is not
-part of this setup.
+Slack is installed on every machine and opens on workspace 10 when Sway or
+AeroSpace starts. With personal apps enabled, the installer also installs
+Signal, which opens on workspace 10, and pCloud Drive, which starts with the
+desktop session. The installer provides both apps on Ubuntu amd64 and on macOS.
+
+To change the choice on an existing checkout, run `chezmoi init` and answer the
+prompt, or run `chezmoi edit-config` and set `personalApps = true` or `false`
+under `[data]`. Run `./scripts/install` from `$(chezmoi source-path)`, review
+`chezmoi diff`, then run `chezmoi apply`. Start a new Sway session on Ubuntu
+or restart AeroSpace on macOS to pick up the startup changes. Installed apps
+and their data stay on the machine when personal apps are turned off.
+
+On macOS, follow pCloud’s
+[Drive setup instructions](https://www.pcloud.com/how-to-install-pcloud-drive-mac-os.html)
+when it first opens.
+
+## Terminal and desktop tools
+
+On macOS, Hammerspoon saves AeroSpace workspace assignments locally and pauses
+snapshots at logout or shutdown. For a minute after AeroSpace starts, windows
+that reopen are moved back to their saved workspaces as they appear; each is
+placed once, so later moves are kept. Windows are matched by title, or as an
+app's only window. An app's other windows follow it when all of its windows
+were on one workspace. The snapshot contains window titles and lives under
+`$XDG_STATE_HOME/aerospace` or `~/.local/state/aerospace`.
 
 Codex is installed automatically during the software-install step. Run
 `codex` once to sign in and create `~/.codex`; credentials and session state
@@ -198,9 +209,8 @@ chezmoi apply --verbose
 
 Log out completely, select **Sway** at login, then run
 `~/.local/bin/desktop-doctor`. The installer refreshes the system login launcher.
-Signal and pCloud installation and startup remain enabled. The standard
-`waybar.service` and `swaync.service` names replace the duplicate `sway-*` units;
-no services are masked. Notification actions use a shell to resolve `$HOME`.
+The standard `waybar.service` and `swaync.service` names replace the duplicate
+`sway-*` units. Notification actions use a shell to resolve `$HOME`.
 
 macOS:
 
@@ -238,9 +248,9 @@ cd "$(chezmoi source-path)"
 ./tests/validate-desktop
 ```
 
-It materializes portable Linux, workstation Linux, and portable macOS homes;
-checks profile and platform boundaries; parses rendered configuration; and
-runs native validators and ShellCheck when available.
+It renders Linux and macOS with personal apps on and off, checks platform
+boundaries, and parses the rendered configuration. It also runs native
+validators and ShellCheck when available.
 
 ## Daily controls
 
