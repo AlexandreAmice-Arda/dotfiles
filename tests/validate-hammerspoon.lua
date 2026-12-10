@@ -2,10 +2,9 @@
 -- Exercise routing without posting keys to real apps or touching the clipboard.
 local callback
 local frontApp
-local appEvent, powerEvent
-local appWatcherStopped, powerWatcherStopped = false, false
-local sessionApp, sessionTasks = nil, {}
-local restart, workerError
+local tick, powerEvent, now = nil, nil, 1000
+local timerStopped, powerWatcherStopped = false, false
+local sessionApp, sessionTasks, workerError = nil, {}, nil
 local posted = {}
 local codes = {}
 for i, key in ipairs({
@@ -36,17 +35,10 @@ hs = {
     end},
     application = {
         frontmostApplication = function() return frontApp end,
-        get = function() return sessionApp end,
-        watcher = {
-            launched = 1, terminated = 2,
-            new = function(fn)
-                appEvent = fn
-                return {
-                    start = function(self) return self end,
-                    stop = function() appWatcherStopped = true end,
-                }
-            end,
-        },
+        get = function(id)
+            assert(id == "bobko.aerospace")
+            return sessionApp
+        end,
     },
     caffeinate = {watcher = {
         systemWillPowerOff = 1,
@@ -58,24 +50,26 @@ hs = {
             }
         end,
     }},
-    processInfo = {processID = 23},
     task = {new = function(command, completion, args)
-        assert(command == "/usr/bin/env")
-        assert(tonumber(args[3]) == hs.processInfo.processID)
+        assert(command == "/usr/bin/env" and args[2]:match("/workspace%-session$"))
         return {
             complete = completion,
             start = function(self)
-                self.pid = tonumber(args[4])
+                self.pid = tonumber(args[3])
                 sessionTasks[#sessionTasks + 1] = self
                 return self
             end,
             terminate = function(self) self.terminated = true end,
         }
     end},
-    timer = {doAfter = function(_, callback)
-        restart = {fire = callback, stop = function(self) self.stopped = true end}
-        return restart
-    end},
+    timer = {
+        secondsSinceEpoch = function() return now end,
+        doEvery = function(seconds, fn)
+            assert(seconds == 3)
+            tick = fn
+            return {stop = function() timerStopped = true end}
+        end,
+    },
     logger = {new = function() return {e = function(message) workerError = message end} end},
     keycodes = {map = codes},
     eventtap = {
@@ -112,27 +106,30 @@ end
 package.path = "private_dot_hammerspoon/?.lua;" .. package.path
 sessionApp = aeroSpace(101)
 assert(loadfile("private_dot_hammerspoon/init.lua"))()
-local appEvents = hs.application.watcher
-appEvent(nil, appEvents.launched, sessionApp)
+tick()
 assert(#sessionTasks == 1 and sessionTasks[1].pid == 101)
+tick()
+assert(#sessionTasks == 1, "a run must finish before the next one starts")
 sessionTasks[1].complete(1, "", "snapshot failed")
 assert(workerError == "snapshot failed")
-assert(#sessionTasks == 1)
-restart.fire()
-assert(#sessionTasks == 2 and sessionTasks[2].pid == 101)
-appEvent(nil, appEvents.terminated, sessionApp)
-assert(sessionTasks[2].terminated)
 sessionApp = aeroSpace(102)
-appEvent(nil, appEvents.launched, sessionApp)
-assert(#sessionTasks == 3 and sessionTasks[3].pid == 102)
-sessionTasks[3].complete(1, "", "")
+tick()
+assert(#sessionTasks == 2 and sessionTasks[2].pid == 102, "each run targets the current launch")
 powerEvent(hs.caffeinate.watcher.systemWillPowerOff)
-assert(restart.stopped, "shutdown must cancel scheduled worker retries")
-appEvent(nil, appEvents.launched, aeroSpace(103))
-assert(#sessionTasks == 3, "shutdown must prevent workers from restarting")
+assert(sessionTasks[2].terminated, "logout must stop the in-flight run")
+sessionTasks[2].complete(15, "", "")
+tick()
+assert(#sessionTasks == 2, "logout must pause snapshots")
+sessionApp = nil
+now = now + 121
+tick()
+assert(#sessionTasks == 2, "no run without AeroSpace")
+sessionApp = aeroSpace(103)
+tick()
+assert(#sessionTasks == 3, "a cancelled logout resumes snapshots")
 hs.shutdownCallback()
-assert(appWatcherStopped and powerWatcherStopped)
-print("AeroSpace snapshot worker stops on logout and shutdown")
+assert(timerStopped and powerWatcherStopped and sessionTasks[3].terminated)
+print("AeroSpace snapshots run one at a time and pause at logout")
 
 local function chord(key, flags, targetKey, targetFlags, native)
     posted = {}

@@ -10,20 +10,21 @@ warn() { printf 'warning %s\n' "$*" >&2; }
 fail() { printf 'error   %s\n' "$*" >&2; exit 1; }
 
 materialize() {
-    local os=$1 setup=${2:-shared} arch=${3:-amd64} home override
-    home="$work_dir/$os-$setup-$arch/home"
+    local os=$1 personal=${2:-false} arch=${3:-amd64} label home override
+    label="$os-$arch-personal-$personal"
+    home="$work_dir/$label/home"
     mkdir -p "$home"
     override=$(jq -nc \
-        --arg os "$os" --arg arch "$arch" --arg home "$home" --arg setup "$setup" \
-        '{appSetup:$setup, gitName:"Validation User",
+        --arg os "$os" --arg arch "$arch" --arg home "$home" --argjson personal "$personal" \
+        '{personalApps:$personal, gitName:"Validation User",
           gitEmail:"validation@example.invalid",
           chezmoi:{os:$os, arch:$arch, homeDir:$home}}')
 
     chezmoi --source "$source_root" --destination "$home" \
-        --persistent-state "$work_dir/$os-$setup-$arch/state.boltdb" \
+        --persistent-state "$work_dir/$label/state.boltdb" \
         --override-data "$override" --no-tty apply --force \
         --exclude externals
-    ok "materialized $os target"
+    ok "materialized $label target"
     printf '%s\n' "$home"
 }
 
@@ -46,9 +47,9 @@ require_absent() {
 
 linux_portable=$(materialize linux | tail -n 1)
 mac_portable=$(materialize darwin | tail -n 1)
-linux_personal=$(materialize linux personal | tail -n 1)
-linux_personal_arm=$(materialize linux personal arm64 | tail -n 1)
-mac_personal=$(materialize darwin personal arm64 | tail -n 1)
+linux_personal=$(materialize linux true | tail -n 1)
+linux_personal_arm=$(materialize linux true arm64 | tail -n 1)
+mac_personal=$(materialize darwin true arm64 | tail -n 1)
 
 # Platform boundaries are part of the contract, not merely syntax.
 require_absent "$linux_portable/.config/sway/scripts/apply-outputs"
@@ -304,20 +305,29 @@ grep -Fq '07bd92f892457d0153d7fea53e838555f9753974a53a4d989d294b6e75c40104' \
     || fail 'nwg-displays source checksum is missing'
 grep -Fq "run_step 'Install nwg-displays' install_nwg_displays" "$source_root/scripts/install" \
     || fail 'Ubuntu setup does not install nwg-displays'
-for home in "$linux_portable" "$linux_personal_arm"; do
-    require_absent "$home/.config/systemd/user/sway-signal.service"
-    require_absent "$home/.local/share/applications/signal-desktop.desktop"
-    if rg -n 'signal|start-pcloud' "$home/.config/sway/conf.d" "$home/.config/systemd/user/sway-session.target"; then
-        fail "unexpected Signal or pCloud startup in $home"
-    fi
-done
+require_absent "$linux_portable/.config/systemd/user/sway-signal.service"
+require_absent "$linux_portable/.local/share/applications/signal-desktop.desktop"
+require_absent "$linux_portable/.config/sway/scripts/start-pcloud"
+if rg -n 'signal|start-pcloud' "$linux_portable/.config/sway/conf.d" \
+    "$linux_portable/.config/systemd/user/sway-session.target"; then
+    fail 'unexpected Signal or pCloud startup without personal apps'
+fi
 for home in "$linux_portable" "$linux_personal" "$linux_personal_arm"; do
     grep -Fq "assign [app_id=\"^slack\$\"] workspace number \$ws10" "$home/.config/sway/conf.d/60-rules.conf" \
         || fail 'Slack workspace assignment is missing'
     grep -Fq 'sway-slack.service' "$home/.config/systemd/user/sway-session.target" \
         || fail 'Slack startup is missing'
 done
-require_absent "$linux_personal_arm/.config/sway/scripts/start-pcloud"
+# Personal startup files skip themselves where the installer could not provide the app.
+grep -Fqx 'ConditionPathExists=/opt/Signal/signal-desktop' \
+    "$linux_personal_arm/.config/systemd/user/sway-signal.service" \
+    || fail 'Signal startup does not require an installed Signal'
+grep -Fqx 'TryExec=/opt/Signal/signal-desktop' \
+    "$linux_personal_arm/.local/share/applications/signal-desktop.desktop" \
+    || fail 'Signal launcher entry does not require an installed Signal'
+# shellcheck disable=SC2016 # Match the literal shell text.
+grep -Fq '[ -x "$pcloud_appimage" ] || exit 0' "$linux_personal_arm/.config/sway/scripts/start-pcloud" \
+    || fail 'pCloud startup does not require an installed AppImage'
 [ -x "$linux_personal/.config/sway/scripts/start-pcloud" ] \
     || fail 'personal Ubuntu is missing the pCloud launcher'
 bash -n "$linux_personal/.config/sway/scripts/start-pcloud"
@@ -383,41 +393,43 @@ grep -Fq 'sway-display-layouts.service' \
     || fail 'Sway reload does not restart the display layout manager'
 ok 'GUI-managed display layout profiles'
 
-require_file "$linux_portable/.local/state/tokyo-night/foot-opacity.ini"
-grep -Fq '[colors-dark]' "$linux_portable/.config/foot/foot.ini" \
-    || fail "Foot dark palette section is missing in $linux_portable"
-grep -Fq '[colors-dark]' "$linux_portable/.local/state/tokyo-night/foot-opacity.ini" \
-    || fail "Foot dark opacity section is missing in $linux_portable"
-if grep -Fxq '[colors]' "$linux_portable/.config/foot/foot.ini" \
-    || grep -Fxq '[colors]' "$linux_portable/.local/state/tokyo-night/foot-opacity.ini"; then
-    fail "removed Foot colors section remains in $linux_portable"
-fi
-[ -L "$linux_portable/.local/state/tokyo-night/wallpaper.png" ] \
-    || fail "missing rendered wallpaper symlink: $linux_portable/.local/state/tokyo-night/wallpaper.png"
-
-if command -v sway >/dev/null 2>&1; then
-    if ! HOME="$linux_portable" sway --unsupported-gpu --validate \
-        --config "$linux_portable/.config/sway/config" >"$work_dir/sway.log" 2>&1; then
-        cat "$work_dir/sway.log" >&2
-        fail "invalid Sway config in $linux_portable"
+for home in "$linux_portable" "$linux_personal"; do
+    require_file "$home/.local/state/tokyo-night/foot-opacity.ini"
+    grep -Fq '[colors-dark]' "$home/.config/foot/foot.ini" \
+        || fail "Foot dark palette section is missing in $home"
+    grep -Fq '[colors-dark]' "$home/.local/state/tokyo-night/foot-opacity.ini" \
+        || fail "Foot dark opacity section is missing in $home"
+    if grep -Fxq '[colors]' "$home/.config/foot/foot.ini" \
+        || grep -Fxq '[colors]' "$home/.local/state/tokyo-night/foot-opacity.ini"; then
+        fail "removed Foot colors section remains in $home"
     fi
-else
-    warn 'sway unavailable; skipped Sway parser'
-fi
+    [ -L "$home/.local/state/tokyo-night/wallpaper.png" ] \
+        || fail "missing rendered wallpaper symlink: $home/.local/state/tokyo-night/wallpaper.png"
 
-if command -v foot >/dev/null 2>&1; then
-    if ! HOME="$linux_portable" foot --check-config \
-        --config "$linux_portable/.config/foot/foot.ini" >"$work_dir/foot.log" 2>&1; then
-        cat "$work_dir/foot.log" >&2
-        fail "invalid Foot config in $linux_portable"
+    if command -v sway >/dev/null 2>&1; then
+        if ! HOME="$home" sway --unsupported-gpu --validate \
+            --config "$home/.config/sway/config" >"$work_dir/sway.log" 2>&1; then
+            cat "$work_dir/sway.log" >&2
+            fail "invalid Sway config in $home"
+        fi
+    else
+        warn 'sway unavailable; skipped Sway parser'
     fi
-else
-    warn 'foot unavailable; skipped Foot parser'
-fi
 
-jq empty "$linux_portable/.config/waybar/config.json"
-jq empty "$linux_portable/.config/swaync/config.json"
-check_shell_tree "$linux_portable"
+    if command -v foot >/dev/null 2>&1; then
+        if ! HOME="$home" foot --check-config \
+            --config "$home/.config/foot/foot.ini" >"$work_dir/foot.log" 2>&1; then
+            cat "$work_dir/foot.log" >&2
+            fail "invalid Foot config in $home"
+        fi
+    else
+        warn 'foot unavailable; skipped Foot parser'
+    fi
+
+    jq empty "$home/.config/waybar/config.json"
+    jq empty "$home/.config/swaync/config.json"
+    check_shell_tree "$home"
+done
 ok 'Linux configs and shell syntax'
 
 keybinding_catalog=$(
@@ -676,23 +688,25 @@ ok 'macOS configs and shell syntax'
 if command -v systemd-analyze >/dev/null 2>&1; then
     unit_dir="$work_dir/units"
     mkdir -p "$unit_dir"
-    for unit in \
-        "$linux_portable/.config/systemd/user/"*.service \
-        "$linux_portable/.config/systemd/user/"sway-*.path \
-        "$linux_portable/.config/systemd/user/sway-session.target"
-    do
-        unit_home=$linux_portable
-        # systemd expands %h through the account database, not $HOME. Point
-        # verifier-only copies at the clean-room home it is actually checking.
-        # The parser check does not run externally installed Cargo binaries.
-        sed \
-            -e "s|%h|$unit_home|g" \
-            -e 's|^ExecStart=.*/display-layouts daemon$|ExecStart=/bin/true|' \
-            -e 's|^ExecStart=.*/.cargo/bin/automatic-timezoned$|ExecStart=/bin/true|' \
-            "$unit" > "$unit_dir/${unit##*/}"
+    for unit_home in "$linux_portable" "$linux_personal"; do
+        rm -f "$unit_dir/"*
+        for unit in \
+            "$unit_home/.config/systemd/user/"*.service \
+            "$unit_home/.config/systemd/user/"sway-*.path \
+            "$unit_home/.config/systemd/user/sway-session.target"
+        do
+            # systemd expands %h through the account database, not $HOME. Point
+            # verifier-only copies at the clean-room home it is actually checking.
+            # The parser check does not run externally installed Cargo binaries.
+            sed \
+                -e "s|%h|$unit_home|g" \
+                -e 's|^ExecStart=.*/display-layouts daemon$|ExecStart=/bin/true|' \
+                -e 's|^ExecStart=.*/.cargo/bin/automatic-timezoned$|ExecStart=/bin/true|' \
+                "$unit" > "$unit_dir/${unit##*/}"
+        done
+        SYSTEMD_UNIT_PATH="$unit_dir:/usr/lib/systemd/user" \
+            systemd-analyze --user verify "$unit_dir/"*
     done
-    SYSTEMD_UNIT_PATH="$unit_dir:/usr/lib/systemd/user" \
-        systemd-analyze --user verify "$unit_dir/"*
     ok 'systemd user units'
 else
     warn 'systemd-analyze unavailable; skipped unit parser'
@@ -703,7 +717,7 @@ if command -v shellcheck >/dev/null 2>&1; then
         case $(head -n 1 "$script") in
             '#!'*sh*) shellcheck "$script" ;;
         esac
-    done < <(find "$mac_portable" -type f -perm -u+x -print0)
+    done < <(find "$linux_personal" "$mac_personal" -type f -perm -u+x -print0)
     shellcheck "$source_root/scripts/check-ubuntu" \
         "$source_root/scripts/install" \
         "$source_root/tests/validate-desktop"

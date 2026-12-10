@@ -21,14 +21,14 @@ esac
 require_file "$HOME/.config/aerospace/aerospace.toml"
 check_toml_file "$HOME/.config/aerospace/aerospace.toml"
 require_file "$HOME/.config/ghostty/config.ghostty"
-for app in Hammerspoon Slack{{ if eq (index . "appSetup") "personal" }} Signal{{ end }}; do
+for app in Hammerspoon Slack{{ if .personalApps }} Signal{{ end }}; do
     if [ -d "/Applications/$app.app" ] || [ -d "$HOME/Applications/$app.app" ]; then
         ok "$app application installed"
     else
         fail "$app application missing; run scripts/install"
     fi
 done
-{{ if eq (index . "appSetup") "personal" -}}
+{{ if .personalApps -}}
 if [ -d "/Applications/pCloud Drive.app" ] || [ -d "$HOME/Applications/pCloud Drive.app" ] \
     || [ -d /Applications/pCloud.app ] || [ -d "$HOME/Applications/pCloud.app" ]; then
     ok 'pCloud application installed'

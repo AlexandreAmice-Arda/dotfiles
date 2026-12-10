@@ -1,10 +1,10 @@
 {{- $gitName := promptStringOnce . "gitName" "Git name" -}}
 {{- $gitEmail := promptStringOnce . "gitEmail" "Git email" -}}
-{{- $appSetup := promptChoiceOnce . "appSetup" "Desktop apps" (list "shared" "personal") "shared" -}}
+{{- $personalApps := promptBoolOnce . "personalApps" "Install personal apps (Signal and pCloud Drive)" false -}}
 sourceDir = {{ .chezmoi.sourceDir | quote }}
 umask = 0o022
 
 [data]
     gitName = {{ $gitName | quote }}
     gitEmail = {{ $gitEmail | quote }}
-    appSetup = {{ $appSetup | quote }}
+    personalApps = {{ $personalApps }}

@@ -6,7 +6,7 @@ for_window [window_type="dialog"] floating enable
 for_window [window_type="menu"] floating enable
 
 # Communication apps share workspace 10.
-{{ if and (eq (index . "appSetup") "personal") (eq .chezmoi.arch "amd64") -}}
+{{ if .personalApps -}}
 assign [app_id="^signal$"] workspace number $ws10
 assign [class="(?i)^signal$"] workspace number $ws10
 {{ end -}}

@@ -21,8 +21,8 @@ workspace data. Supported generation baselines are Ubuntu 24.04+ and macOS
    gh auth login
    ```
 
-3. Initialize chezmoi. At the **Desktop apps** prompt, choose `shared` (the
-   default) or `personal` for a machine where you want Signal.
+3. Initialize chezmoi. Answer yes at the **Install personal apps** prompt on a
+   machine where you want Signal and pCloud Drive. The default is no.
 
    ```sh
    chezmoi init AlexandreAmice/dotfiles
@@ -92,8 +92,8 @@ gh auth login
 chezmoi init AlexandreAmice/dotfiles
 ```
 
-Choose `shared` (the default) or `personal` at the **Desktop apps** prompt,
-then install, apply, and verify:
+Answer the **Install personal apps** prompt (the default is no), then install,
+apply, and verify:
 
 ```sh
 cd "$(chezmoi source-path)"
@@ -125,18 +125,17 @@ machine-local.
 
 ## Desktop apps on Ubuntu and macOS
 
-Slack is installed in both setups and opens on workspace 10 when Sway or
-AeroSpace starts. The `personal` setup also installs Signal and opens it on
-workspace 10. Signal is available through this installer on Ubuntu amd64 and
-on macOS. The personal setup on those platforms also installs pCloud Drive
-and starts it with the desktop session.
+Slack is installed on every machine and opens on workspace 10 when Sway or
+AeroSpace starts. With personal apps enabled, the installer also installs
+Signal, which opens on workspace 10, and pCloud Drive, which starts with the
+desktop session. The installer provides both apps on Ubuntu amd64 and on macOS.
 
-To change the choice on an existing checkout, run `chezmoi edit-config` and
-set `appSetup = "personal"` under `[data]`. Set it to `"shared"` to select
-the shared setup. Run `./scripts/install` from `$(chezmoi source-path)`, review
+To change the choice on an existing checkout, run `chezmoi init` and answer the
+prompt, or run `chezmoi edit-config` and set `personalApps = true` or `false`
+under `[data]`. Run `./scripts/install` from `$(chezmoi source-path)`, review
 `chezmoi diff`, then run `chezmoi apply`. Start a new Sway session on Ubuntu
 or restart AeroSpace on macOS to pick up the startup changes. Installed apps
-and their data stay on the machine when switching to the shared setup.
+and their data stay on the machine when personal apps are turned off.
 
 On macOS, follow pCloud’s
 [Drive setup instructions](https://www.pcloud.com/how-to-install-pcloud-drive-mac-os.html)
@@ -145,10 +144,11 @@ when it first opens.
 ## Terminal and desktop tools
 
 On macOS, Hammerspoon saves AeroSpace workspace assignments locally and pauses
-snapshots at logout or shutdown. After AeroSpace starts, it gives apps 30
-seconds to reopen before moving matching windows back to their saved
-workspaces. With a mixed layout, only windows that reopened on workspace 1
-are eligible to move. The snapshot contains window titles and lives under
+snapshots at logout or shutdown. For a minute after AeroSpace starts, windows
+that reopen are moved back to their saved workspaces as they appear; each is
+placed once, so later moves are kept. Windows are matched by title, or as an
+app's only window. An app's other windows follow it when all of its windows
+were on one workspace. The snapshot contains window titles and lives under
 `$XDG_STATE_HOME/aerospace` or `~/.local/state/aerospace`.
 
 Codex is installed automatically during the software-install step. Run
@@ -248,7 +248,7 @@ cd "$(chezmoi source-path)"
 ./tests/validate-desktop
 ```
 
-It renders shared and personal setups for Linux and macOS, checks platform
+It renders Linux and macOS with personal apps on and off, checks platform
 boundaries, and parses the rendered configuration. It also runs native
 validators and ShellCheck when available.
 

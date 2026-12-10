@@ -1,4 +1,4 @@
-{{ if and (eq (index . "appSetup") "personal") (eq .chezmoi.arch "amd64") -}}
+{{ if .personalApps -}}
 #!/usr/bin/env bash
 set -euo pipefail
 

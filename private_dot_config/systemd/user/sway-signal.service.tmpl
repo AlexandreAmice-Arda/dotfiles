@@ -1,8 +1,9 @@
-{{ if and (eq (index . "appSetup") "personal") (eq .chezmoi.arch "amd64") -}}
+{{ if .personalApps -}}
 [Unit]
 Description=Signal for the personal Sway session
 PartOf=sway-session.target
 After=sway-session.target gnome-keyring-daemon.service
+ConditionPathExists=/opt/Signal/signal-desktop
 
 [Service]
 Type=simple
