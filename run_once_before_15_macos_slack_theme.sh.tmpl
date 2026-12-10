@@ -1,0 +1,21 @@
+#!/bin/sh
+{{ if eq .chezmoi.os "darwin" -}}
+set -eu
+[ "$(uname -s)" = Darwin ] && [ "${CHEZMOI_DEST_DIR:-$HOME}" = "$HOME" ] || exit 0
+
+defaults write com.tinyspeck.slackmacgap AppleInterfaceStyle -string Dark
+# Seed the first launch. Slack owns this state once it has a profile.
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+storage = Path.home() / "Library/Application Support/Slack/storage"
+storage.mkdir(mode=0o700, parents=True, exist_ok=True)
+appearance = {"userTheme": "dark", "systemThemeSyncEnabled": False}
+try:
+    with (storage / "root-state.json").open("x") as state:
+        json.dump({"settings": {**appearance, "userChoices": appearance}}, state)
+except FileExistsError:
+    pass
+PY
+{{- end }}

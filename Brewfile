@@ -18,6 +18,7 @@ brew "zoxide"
 
 cask "nikitabobko/tap/aerospace"
 cask "ghostty"
+cask "google-chrome"
 cask "hammerspoon"
 cask "font-jetbrains-mono-nerd-font"
 cask "slack"

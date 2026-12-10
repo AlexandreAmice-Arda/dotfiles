@@ -1,0 +1,34 @@
+#!/bin/sh
+{{ if eq .chezmoi.os "darwin" -}}
+set -eu
+[ "$(uname -s)" = Darwin ] && [ "${CHEZMOI_DEST_DIR:-$HOME}" = "$HOME" ] || exit 0
+
+swift - <<'SWIFT'
+import AppKit
+
+let workspace = NSWorkspace.shared
+guard let chrome = workspace.urlForApplication(withBundleIdentifier: "com.google.Chrome") else {
+    fputs("Install Google Chrome with scripts/install, then rerun chezmoi apply.\n", stderr)
+    exit(1)
+}
+
+Task { @MainActor in
+    do {
+        for scheme in ["https", "http"] {
+            let link = URL(string: "\(scheme)://example.com")!
+            if workspace.urlForApplication(toOpen: link) == chrome { continue }
+            try await workspace.setDefaultApplication(at: chrome, toOpenURLsWithScheme: scheme)
+            guard workspace.urlForApplication(toOpen: link) == chrome else {
+                fputs("Chrome was not selected for \(scheme) links.\n", stderr)
+                exit(1)
+            }
+        }
+        exit(0)
+    } catch {
+        fputs("Could not select Chrome: \(error.localizedDescription)\n", stderr)
+        exit(1)
+    }
+}
+RunLoop.main.run()
+SWIFT
+{{- end }}

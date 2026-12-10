@@ -320,10 +320,18 @@ for app in "/Applications/pCloud Drive.app" "$HOME/Applications/pCloud Drive.app
     fi
 done
 
-# Universal package linked by pCloud's official macOS download page.
-pcloud_public_code='XZob9QJZcLQHMuTHlWQtw8mbqltsxyUscjQk'
 install_temp_dir=$(mktemp -d)
 trap 'rm -rf -- "$install_temp_dir"' EXIT
+# Resolve only the newest macOS release. Fail if its download link is missing.
+curl --fail --silent --show-error --location --output "$install_temp_dir/releases.html" \
+    https://www.pcloud.com/release-notes/mac-os
+link=$(xmllint --html --recover --nowarning --xpath \
+    'string((//div[@class="release-note-item"])[1]//a[starts-with(@href,"https://u.pcloud.link/publink/show?code=")]/@href)' \
+    "$install_temp_dir/releases.html" 2>/dev/null)
+pcloud_public_code=${link##*code=}
+case "$pcloud_public_code" in
+    ''|*[!a-zA-Z0-9]*) printf 'Cannot resolve the latest pCloud macOS installer.\n' >&2; exit 1 ;;
+esac
 download=$(curl --fail --silent --show-error \
     "https://api.pcloud.com/getpublinkdownload?code=$pcloud_public_code")
 host=$(printf '%s' "$download" | jq -er 'select(.result == 0) | .hosts[0]')

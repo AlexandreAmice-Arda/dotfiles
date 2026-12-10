@@ -94,6 +94,8 @@ elif name == "getent":
     print("video:x:44:")
 elif name == "curl" and "getpublinkdownload" in command:
     print(json.dumps(dict(result=0, hosts=["downloads.example.invalid"], path="/pcloud", dwltag="test")))
+elif name == "xmllint":
+    print("https://u.pcloud.link/publink/show?code=currentMacRelease")
 elif name == "pkgutil":
     print("1. Developer ID Installer: PCLOUD LTD (KSTWHH4JHP)")
 elif name == "snap":
@@ -101,7 +103,7 @@ elif name == "snap":
 ''')
             mock.chmod(0o755)
             for name in ("uname", "dpkg", "sudo", "wget", "gpg", "curl",
-                         "sha256sum", "install", "snap", "find", "getent", "sh", "dpkg-query", "brew", "chezmoi", "cargo", "rustc", "pkgutil", "spctl", "installer"):
+                         "sha256sum", "install", "snap", "find", "getent", "sh", "dpkg-query", "brew", "chezmoi", "cargo", "rustc", "pkgutil", "spctl", "installer", "xmllint"):
                 (mock_bin / name).symlink_to(mock)
             if rustup_available:
                 (mock_bin / "rustup").symlink_to(mock)
@@ -415,6 +417,8 @@ elif name == "snap":
     def test_pcloud_macos_verifies_before_installing(self):
         result, commands = self.run_installer([], component="pcloud-macos")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any("https://www.pcloud.com/release-notes/mac-os" in c for c in commands))
+        self.assertTrue(any("getpublinkdownload?code=currentMacRelease" in c for c in commands))
         signature = next(i for i, command in enumerate(commands) if command.startswith("pkgutil "))
         assessment = next(i for i, command in enumerate(commands) if command.startswith("spctl "))
         installation = next(i for i, command in enumerate(commands) if command.startswith("sudo installer "))

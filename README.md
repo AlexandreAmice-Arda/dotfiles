@@ -112,6 +112,13 @@ there too for common Ctrl editing/app shortcuts in GUI apps and Ghostty's
 Ctrl+scroll font zoom. Open a fresh Ghostty window to
 load the managed shell setup.
 
+On a fresh Mac, setup installs Google Chrome and selects it for HTTP and HTTPS
+links. Confirm the browser change if macOS asks. Chezmoi seeds Slack’s first
+launch with dark mode and preserves existing Slack profiles. With personal apps
+enabled, the installer resolves the newest download on pCloud’s macOS release
+page and verifies its installer signature. Existing pCloud installations use the
+app’s own update process.
+
 The installer installs missing Homebrew dependencies without routine package
 upgrades. Applications already in `/Applications` may need Homebrew adoption
 before rerunning the installer; their data is preserved.
