@@ -75,6 +75,8 @@ tests/**
 20_macos_dock.sh
 .config/sketchybar
 .config/sketchybar/**
+.config/borders
+.config/borders/**
 15_macos_slack_theme.sh
 35_macos_default_browser.sh
 .local/libexec/aerospace

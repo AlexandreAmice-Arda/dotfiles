@@ -165,6 +165,21 @@ printf 'Installed Foot %s from source under /usr/local.\n' "$installed_version"
 FOOT_INSTALL
 }
 
+install_claude_code() {
+    sh -eu -s -- claude-code <<'CLAUDE_CODE_INSTALL'
+if claude --version 2>/dev/null; then
+    exit 0
+fi
+
+installer=$(mktemp)
+trap 'rm -f -- "$installer"' EXIT
+curl --fail --silent --show-error --location \
+    --output "$installer" https://claude.ai/install.sh
+bash "$installer"
+claude --version
+CLAUDE_CODE_INSTALL
+}
+
 install_codex() {
     # A separate strict shell stops this component at its first failure.
     sh -eu -s -- codex <<'CODEX_INSTALL'
@@ -438,6 +453,7 @@ case "$(uname -s)" in
         fi
         run_step 'Install Rust and Cargo' install_rust
         run_step 'Install Codex' install_codex
+        run_step 'Install Claude Code' install_claude_code
         finish_installation
         printf 'Launch AeroSpace and grant Accessibility permission.\n'
         exit 0
@@ -595,6 +611,7 @@ run_step 'Install Rust and Cargo' install_rust
 run_step 'Install automatic-timezoned' install_automatic_timezoned
 run_step 'Install Foot' install_foot
 run_step 'Install Codex' install_codex
+run_step 'Install Claude Code' install_claude_code
 run_step 'Install nwg-displays' install_nwg_displays
 
 has_backlight=0

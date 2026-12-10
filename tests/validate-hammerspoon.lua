@@ -1,10 +1,13 @@
 -- Run from the repository root with: luajit tests/validate-hammerspoon.lua
 -- Exercise routing without posting keys to real apps or touching the clipboard.
 local callback
+local mouseCallback
 local frontApp
-local tick, powerEvent, now = nil, nil, 1000
-local timerStopped, powerWatcherStopped = false, false
-local sessionApp, sessionTasks, workerError = nil, {}, nil
+local pointerApp
+local appEvent, powerEvent
+local appWatcherStopped, powerWatcherStopped = false, false
+local sessionApp, sessionTasks = nil, {}
+local restart, workerError
 local posted = {}
 local codes = {}
 for i, key in ipairs({
@@ -28,17 +31,26 @@ local function aeroSpace(pid)
 end
 local gui = app("com.apple.TextEdit")
 frontApp = gui
+pointerApp = gui
 hs = {
-    autoLaunch = function() end,
     fs = {attributes = function(path)
         if path:match("/workspace%-session$") then return {} end
     end},
+    autoLaunch = function() end,
     application = {
         frontmostApplication = function() return frontApp end,
-        get = function(id)
-            assert(id == "bobko.aerospace")
-            return sessionApp
-        end,
+        applicationForPID = function() return pointerApp end,
+        get = function() return sessionApp end,
+        watcher = {
+            launched = 1, terminated = 2,
+            new = function(fn)
+                appEvent = fn
+                return {
+                    start = function(self) return self end,
+                    stop = function() appWatcherStopped = true end,
+                }
+            end,
+        },
     },
     caffeinate = {watcher = {
         systemWillPowerOff = 1,
@@ -50,33 +62,38 @@ hs = {
             }
         end,
     }},
+    processInfo = {processID = 23},
     task = {new = function(command, completion, args)
-        assert(command == "/usr/bin/env" and args[2]:match("/workspace%-session$"))
+        assert(command == "/usr/bin/env")
+        assert(tonumber(args[3]) == hs.processInfo.processID)
         return {
             complete = completion,
             start = function(self)
-                self.pid = tonumber(args[3])
+                self.pid = tonumber(args[4])
                 sessionTasks[#sessionTasks + 1] = self
                 return self
             end,
             terminate = function(self) self.terminated = true end,
         }
     end},
-    timer = {
-        secondsSinceEpoch = function() return now end,
-        doEvery = function(seconds, fn)
-            assert(seconds == 3)
-            tick = fn
-            return {stop = function() timerStopped = true end}
-        end,
-    },
+    timer = {doAfter = function(_, callback)
+        restart = {fire = callback, stop = function(self) self.stopped = true end}
+        return restart
+    end},
     logger = {new = function() return {e = function(message) workerError = message end} end},
+    axuielement = {systemElementAtPosition = function()
+        return pointerApp and {pid = function() return 1 end}
+    end},
     keycodes = {map = codes},
     eventtap = {
-        event = {types = {keyDown = 10, keyUp = 11, scrollWheel = 22},
-            properties = {eventSourceUserData = 42, keyboardEventAutorepeat = 43}},
+        event = {types = {keyDown = 10, keyUp = 11, scrollWheel = 22,
+            leftMouseDown = 1, leftMouseUp = 2, leftMouseDragged = 3,
+            rightMouseDown = 4, rightMouseUp = 5, rightMouseDragged = 6},
+            properties = {eventSourceUserData = 42, keyboardEventAutorepeat = 43,
+                mouseEventButtonNumber = 44}},
         new = function(types, fn)
             if types[1] == 10 then callback = fn end
+            if types[1] == 1 then mouseCallback = fn end
             return {start = function(self) return self end}
         end,
     },
@@ -86,6 +103,8 @@ local function event(key, flags, kind)
     function e:getKeyCode() return self.code end
     function e:getFlags() return copy(self.flags) end
     function e:getType() return self.kind end
+    function e:setType(kind) self.kind = kind; return self end
+    function e:location() return {x = 20, y = 30} end
     function e:getProperty(property) return self.properties[property] or 0 end
     function e:setKeyCode(code) self.code = code; return self end
     function e:setFlags(mods) self.flags = copy(mods); return self end
@@ -106,30 +125,27 @@ end
 package.path = "private_dot_hammerspoon/?.lua;" .. package.path
 sessionApp = aeroSpace(101)
 assert(loadfile("private_dot_hammerspoon/init.lua"))()
-tick()
+local appEvents = hs.application.watcher
+appEvent(nil, appEvents.launched, sessionApp)
 assert(#sessionTasks == 1 and sessionTasks[1].pid == 101)
-tick()
-assert(#sessionTasks == 1, "a run must finish before the next one starts")
 sessionTasks[1].complete(1, "", "snapshot failed")
 assert(workerError == "snapshot failed")
+assert(#sessionTasks == 1)
+restart.fire()
+assert(#sessionTasks == 2 and sessionTasks[2].pid == 101)
+appEvent(nil, appEvents.terminated, sessionApp)
+assert(sessionTasks[2].terminated)
 sessionApp = aeroSpace(102)
-tick()
-assert(#sessionTasks == 2 and sessionTasks[2].pid == 102, "each run targets the current launch")
+appEvent(nil, appEvents.launched, sessionApp)
+assert(#sessionTasks == 3 and sessionTasks[3].pid == 102)
+sessionTasks[3].complete(1, "", "")
 powerEvent(hs.caffeinate.watcher.systemWillPowerOff)
-assert(sessionTasks[2].terminated, "logout must stop the in-flight run")
-sessionTasks[2].complete(15, "", "")
-tick()
-assert(#sessionTasks == 2, "logout must pause snapshots")
-sessionApp = nil
-now = now + 121
-tick()
-assert(#sessionTasks == 2, "no run without AeroSpace")
-sessionApp = aeroSpace(103)
-tick()
-assert(#sessionTasks == 3, "a cancelled logout resumes snapshots")
+assert(restart.stopped, "shutdown must cancel scheduled worker retries")
+appEvent(nil, appEvents.launched, aeroSpace(103))
+assert(#sessionTasks == 3, "shutdown must prevent workers from restarting")
 hs.shutdownCallback()
-assert(timerStopped and powerWatcherStopped and sessionTasks[3].terminated)
-print("AeroSpace snapshots run one at a time and pause at logout")
+assert(appWatcherStopped and powerWatcherStopped)
+print("AeroSpace snapshot worker stops on logout and shutdown")
 
 local function chord(key, flags, targetKey, targetFlags, native)
     posted = {}
@@ -180,7 +196,14 @@ end
 unchanged("h", {ctrl = true})
 unchanged("tab", {ctrl = true})
 unchanged("a", {ctrl = true, shift = true})
-for _, id in ipairs({"com.mitchellh.ghostty", "com.apple.Terminal", "com.googlecode.iterm2",
+frontApp = app("com.mitchellh.ghostty")
+chord("left", {ctrl = true}, "left", {alt = true}, true)
+chord("right", {ctrl = true}, "right", {alt = true}, true)
+for _, key in ipairs({"a", "c", "v", "x", "z", "y", "s", "delete"}) do
+    unchanged(key, {ctrl = true})
+end
+unchanged("left", {ctrl = true, shift = true})
+for _, id in ipairs({"com.apple.Terminal", "com.googlecode.iterm2",
     "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper", "com.microsoft.VSCode"}) do
     frontApp = app(id)
     for _, key in ipairs({"a", "c", "v", "x", "z", "y", "s", "left", "delete"}) do
@@ -210,4 +233,79 @@ assert(callback(event("t", {}, 11)))
 assert(#posted == 3)
 for _, entry in ipairs(posted) do assert(entry.app == gui) end
 unchanged("t", {ctrl = true}) -- key-up cleared the previous route
-print("Hammerspoon shortcut routing passed: mappings, modifiers, terminal exclusions, repeats, key-up, and app targeting")
+
+local mouseTypes = hs.eventtap.event.types
+local buttonNumber = hs.eventtap.event.properties.mouseEventButtonNumber
+local function mouse(kind, flags, button)
+    return event("a", flags, kind):setProperty(buttonNumber, button)
+end
+local function mouseFlags(actual, expected)
+    for _, mod in ipairs({"ctrl", "cmd", "alt", "shift", "fn"}) do
+        assert(not not actual[mod] == not not expected[mod], "mouse modifier " .. mod)
+    end
+end
+local function commandClick(appId, downKind, upKind, button)
+    pointerApp = app(appId)
+    frontApp = gui -- App targeting follows the pointer, even before activation.
+    local down = mouse(downKind, {ctrl = true, shift = true}, button)
+    assert(mouseCallback(down) == false)
+    assert(down:getType() == mouseTypes.leftMouseDown)
+    assert(down:getProperty(buttonNumber) == 0)
+    mouseFlags(down:getFlags(), {cmd = true, shift = true})
+    pointerApp = gui -- The rest of the gesture stays paired with its press.
+    local drag = mouse(mouseTypes.leftMouseDragged, {}, 0)
+    assert(mouseCallback(drag) == false)
+    assert(drag:getType() == mouseTypes.leftMouseDragged)
+    mouseFlags(drag:getFlags(), {cmd = true})
+    local up = mouse(upKind, {}, button)
+    assert(mouseCallback(up) == false)
+    assert(up:getType() == mouseTypes.leftMouseUp)
+    mouseFlags(up:getFlags(), {cmd = true})
+    local extraUp = mouse(mouseTypes.leftMouseUp, {}, 0)
+    assert(mouseCallback(extraUp) == false)
+    mouseFlags(extraUp:getFlags(), {})
+end
+commandClick("com.google.Chrome", mouseTypes.leftMouseDown, mouseTypes.leftMouseUp, 0)
+commandClick("com.microsoft.VSCode", mouseTypes.rightMouseDown, mouseTypes.rightMouseUp, 0)
+pointerApp = gui
+for _, flags in ipairs({{}, {ctrl = true, cmd = true}}) do
+    local down = mouse(mouseTypes.leftMouseDown, flags, 0)
+    assert(mouseCallback(down) == false)
+    mouseFlags(down:getFlags(), flags)
+end
+local unrelated = mouse(mouseTypes.leftMouseDown, {ctrl = true}, 0)
+assert(mouseCallback(unrelated) == false)
+mouseFlags(unrelated:getFlags(), {ctrl = true})
+pointerApp = app("com.google.Chrome")
+local right = mouse(mouseTypes.rightMouseDown, {ctrl = true}, 1)
+assert(mouseCallback(right) == false)
+assert(right:getType() == mouseTypes.rightMouseDown)
+mouseFlags(right:getFlags(), {ctrl = true})
+print("Hammerspoon shortcut and mouse routing passed")
+
+local updateSlack, slackStatus, barArgs
+local function axElement(attributes)
+    return {attributeValue = function(_, attribute)
+        if attribute == "AXStatusLabel" then return slackStatus end
+        return attributes[attribute]
+    end}
+end
+local slackTile = axElement({AXTitle = "Slack"})
+local dockList = axElement({AXRole = "AXList", AXChildren = {slackTile}})
+local dockRoot = axElement({AXChildren = {dockList}})
+hs.fs.attributes = function() return {} end
+hs.application.get = function() return {} end
+hs.axuielement.applicationElement = function() return dockRoot end
+hs.task = {new = function(_, _, args)
+    return {start = function() barArgs = args end}
+end}
+hs.timer = {doEvery = function(_, update) updateSlack = update end}
+dofile("private_dot_hammerspoon/sketchybar.lua")
+assert(barArgs[4] == "drawing=off")
+slackStatus = "3 unread"
+updateSlack()
+assert(barArgs[3] == "label= 3" and barArgs[4] == "drawing=on")
+slackStatus = "unread"
+updateSlack()
+assert(barArgs[3] == "label=" and barArgs[4] == "drawing=on")
+print("SketchyBar Slack badge states passed")

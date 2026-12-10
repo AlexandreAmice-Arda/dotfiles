@@ -12,7 +12,7 @@ Linux uses the versioned, checksum-verified Herdr release declared in
 `.chezmoiexternal.toml.tmpl`; macOS uses the `Brewfile`. Update those owners
 instead of running `herdr update` against the managed installation.
 
-Chezmoi manages only `~/.config/herdr/config.toml`. Herdr's session snapshots,
+Chezmoi manages `~/.config/herdr/config.toml` and `remote-client.toml` for the remote platform palette. Herdr's session snapshots,
 logs, sockets, plugin state, pane history, and agent session references are
 machine-local runtime data and must not be added recursively to the source.
 The managed config deliberately disables pane-history persistence because

@@ -150,13 +150,14 @@ when it first opens.
 
 ## Terminal and desktop tools
 
-On macOS, Hammerspoon saves AeroSpace workspace assignments locally and pauses
-snapshots at logout or shutdown. For a minute after AeroSpace starts, windows
-that reopen are moved back to their saved workspaces as they appear; each is
-placed once, so later moves are kept. Windows are matched by title, or as an
-app's only window. An app's other windows follow it when all of its windows
-were on one workspace. The snapshot contains window titles and lives under
-`$XDG_STATE_HOME/aerospace` or `~/.local/state/aerospace`.
+On macOS, Hammerspoon saves AeroSpace workspace assignments locally. When
+AeroSpace restarts, its worker gives applications 30 seconds to reopen before
+restoring matching windows from workspace 1. Snapshots contain window titles
+and stay in the local AeroSpace state directory. The native menu bar auto-hides and SketchyBar displays the
+workspaces at the top edge and JankyBorders outlines the focused window on macOS 14 and later.
+
+The installer also installs Claude Code. Bash and Zsh share the `codey` and
+`claudey` aliases, which opt into the respective CLIs’ permission-bypass modes.
 
 Codex is installed automatically during the software-install step. Run
 `codex` once to sign in and create `~/.codex`; credentials and session state

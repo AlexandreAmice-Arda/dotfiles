@@ -1,0 +1,1 @@
+{{ template "herdr-config.toml" (dict "palette" (ternary "linux" "macos" (eq .chezmoi.os "darwin"))) -}}

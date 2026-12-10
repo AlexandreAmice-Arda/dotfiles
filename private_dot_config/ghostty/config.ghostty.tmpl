@@ -10,6 +10,7 @@ window-padding-balance = true
 config-file = ?{{ .chezmoi.homeDir }}/.local/state/tokyo-night/ghostty-opacity.conf
 background-blur = false
 unfocused-split-opacity = 1
+confirm-close-surface = false
 
 # Foot delegates decorations to Sway; hide the macOS terminal title bar.
 macos-titlebar-style = hidden
@@ -17,6 +18,9 @@ macos-option-as-alt = true
 
 # Keep Ctrl-Backspace consistent with Foot and readline shells.
 keybind = ctrl+backspace=text:\x17
+keybind = ctrl+shift+v=paste_from_clipboard
+keybind = ctrl+left=esc:b
+keybind = ctrl+right=esc:f
 
 background = {{ .desktop.theme.background }}
 foreground = {{ .desktop.theme.foreground }}

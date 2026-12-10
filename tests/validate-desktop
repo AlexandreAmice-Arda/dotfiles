@@ -143,7 +143,7 @@ import tomllib
 
 with open(sys.argv[1], "rb") as config_file:
     config = tomllib.load(config_file)
-expected = "${custom.remote}$directory$line_break$git_branch$git_status$cmd_duration$line_break$character"
+expected = "${custom.remote}$directory$python$line_break$git_branch$git_status$cmd_duration$line_break$character"
 if config.get("format") != expected:
     raise SystemExit("Starship prompt does not keep path, context, and input on separate lines")
 if config["directory"].get("truncation_length") != 0:
@@ -653,7 +653,7 @@ require_file "$mac_portable/.local/libexec/appearance/macos.js"
 require_absent "$linux_portable/.local/libexec/appearance/macos.js"
 require_file "$mac_portable/.local/state/tokyo-night/ghostty-opacity.conf"
 python3 - "$linux_portable" "$mac_portable" <<'THEME'
-import configparser, pathlib, sys
+import configparser, pathlib, sys, tomllib
 linux, mac = map(pathlib.Path, sys.argv[1:])
 foot = configparser.ConfigParser(interpolation=None)
 foot.read(linux / '.config/foot/foot.ini')
@@ -673,9 +673,20 @@ for i in range(16):
     assert foot['colors-dark'][field] == ghostty['palette.' + str(i)]
 assert 'ghostty-opacity.conf' in ghostty['config-file']
 for relative in ('.tmux.conf', '.config/starship.toml', '.config/atuin/config.toml',
-                 '.config/herdr/config.toml', '.local/bin/terminal-main',
+                 '.local/bin/terminal-main',
                  '.local/bin/terminal-agents'):
     assert (linux / relative).read_bytes() == (mac / relative).read_bytes(), relative
+# Herdr shares everything except the per-OS accent: plum on macOS, blue on
+# Linux. Remote attaches from macOS render with the Linux palette.
+herdr_mac = tomllib.loads((mac / '.config/herdr/config.toml').read_text())
+herdr_linux = tomllib.loads((linux / '.config/herdr/config.toml').read_text())
+herdr_remote = tomllib.loads((mac / '.config/herdr/remote-client.toml').read_text())
+assert tomllib.loads((linux / '.config/herdr/remote-client.toml').read_text()) == herdr_mac
+assert herdr_mac['theme'].pop('custom')['accent'] == '#c4adc9'
+assert herdr_linux['theme']['custom']['accent'] == '#6fa8f5'
+assert herdr_remote == herdr_linux, 'remote-client.toml'
+herdr_linux['theme'].pop('custom')
+assert herdr_mac == herdr_linux, '.config/herdr/config.toml'
 for source in (linux / '.config/nvim').rglob('*'):
     if source.is_file():
         relative = source.relative_to(linux)
@@ -689,7 +700,7 @@ if command -v systemd-analyze >/dev/null 2>&1; then
     unit_dir="$work_dir/units"
     mkdir -p "$unit_dir"
     for unit_home in "$linux_portable" "$linux_personal"; do
-        rm -f "$unit_dir/"*
+        rm -f "${unit_dir:?}/"*
         for unit in \
             "$unit_home/.config/systemd/user/"*.service \
             "$unit_home/.config/systemd/user/"sway-*.path \
@@ -728,6 +739,7 @@ fi
 
 python3 -B -m unittest "$source_root/tests/test_display_layouts.py" \
     "$source_root/tests/test_macos_palette.py" \
+    "$source_root/tests/test_macos_screenshots.py" \
     "$source_root/tests/test_appearance.py" \
     "$source_root/tests/test_install.py" \
     "$source_root/tests/test_sway_session.py" \

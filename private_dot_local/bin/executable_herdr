@@ -1,6 +1,32 @@
 #!/bin/sh
 set -eu
 
+# The client renders the chrome locally, so a --remote attach must choose the
+# palette of the machine running the panes: Ubuntu blue or macOS plum.
+# config.toml holds this machine's palette and remote-client.toml the other
+# platform's. When the target cannot be probed without a prompt, assume an
+# Ubuntu peer, which every remote target except the Mac is.
+remote_target() {
+    previous=
+    for argument in "$@"; do
+        case "$previous" in
+            --remote) printf '%s\n' "$argument"; return ;;
+        esac
+        case "$argument" in
+            --remote=*) printf '%s\n' "${argument#--remote=}"; return ;;
+        esac
+        previous=$argument
+    done
+}
+
+target=$(remote_target "$@")
+if [ -n "$target" ] && [ -z "${HERDR_CONFIG_PATH:-}" ]; then
+    peer_os=$(ssh -o BatchMode=yes -o ConnectTimeout=5 -- "$target" uname -s </dev/null 2>/dev/null) || peer_os=
+    if [ "${peer_os:-Linux}" != "$(uname -s)" ]; then
+        export HERDR_CONFIG_PATH="$HOME/.config/herdr/remote-client.toml"
+    fi
+fi
+
 # Prefer a package-manager installation. The pinned Linux release is the
 # portable fallback because Ubuntu does not currently package Herdr.
 for candidate in \

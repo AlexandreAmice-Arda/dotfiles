@@ -1,8 +1,11 @@
 tap "nikitabobko/tap"
 tap "FelixKratz/formulae"
 
-brew "FelixKratz/formulae/sketchybar"
+brew "FelixKratz/formulae/sketchybar", trusted: true
 brew "btop"
+if MacOS.version >= :sonoma
+  brew "FelixKratz/formulae/borders", trusted: true
+end
 
 brew "chezmoi"
 brew "atuin"
@@ -20,7 +23,7 @@ brew "tmux"
 brew "tree-sitter-cli"
 brew "zoxide"
 
-cask "nikitabobko/tap/aerospace"
+cask "nikitabobko/tap/aerospace", trusted: true
 cask "ghostty"
 cask "google-chrome"
 cask "hammerspoon"
