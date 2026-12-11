@@ -87,26 +87,19 @@ echo '{"10":"DP-7","2":"DP-7"}'
             subprocess.run(command, env=dict(env, GTK_OK="yes"), check=True)
             self.assertTrue((home / "suspended").exists())
 
-    def test_dell_and_bluetooth_handoff_order_and_failures(self):
+    def test_dell_kvm_handoff_selects_macbook_and_propagates_failure(self):
         script = ROOT / "private_dot_config/sway/scripts/executable_switch-to-macbook"
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             log = home / "commands"
             env = dict(os.environ, PATH=tmp, HOME=tmp)
-            for name in ("ddcutil", "solaar", "notify-send"):
-                path = home / name
-                path.write_text(f'#!/bin/sh\nprintf "%s|" {name} "$@" >> "$HOME/commands"\n'
-                                f'echo >> "$HOME/commands"\n[ "$FAIL" != {name} ]\n')
-                path.chmod(0o755)
-            for fail in ("", "ddcutil", "solaar"):
-                log.write_text("")
-                result = subprocess.run(["/bin/sh", script], env=dict(env, FAIL=fail))
-                lines = log.read_text().splitlines()
-                self.assertEqual(lines[0], "ddcutil|--model=DELL U3824DW|--noverify|setvcp|60|0x1b|")
-                self.assertEqual(result.returncode == 0, fail == "")
-                if fail == "ddcutil":
-                    self.assertEqual(len(lines), 1)
-                else:
-                    self.assertEqual(lines[1], "solaar|config|MX Master 4|change-host|2|")
-                    if fail == "solaar":
-                        self.assertTrue(lines[2].startswith("notify-send|"))
+            ddcutil = home / "ddcutil"
+            ddcutil.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/commands"\nexit "$STATUS"\n')
+            ddcutil.chmod(0o755)
+            for status in (0, 1):
+                with self.subTest(status=status):
+                    result = subprocess.run(["/bin/sh", script], env=dict(env, STATUS=str(status)))
+                    self.assertEqual(result.returncode, status)
+                    self.assertEqual(log.read_text().splitlines(), [
+                        "--model=DELL U3824DW", "--noverify", "setvcp", "60", "0x1b",
+                    ])
