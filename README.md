@@ -252,7 +252,9 @@ SketchyBar shows one dot per workspace window and names the app when a
 workspace contains windows from a single app. An amber RESIZE chip appears
 when AeroSpace enters resize mode. Hammerspoon supervises local window snapshots
 and stops saving when macOS requests logout or shutdown. After AeroSpace starts,
-the helper waits 30 seconds before restoring matching windows in workspace 1.
+the helper waits 30 seconds before restoring matching windows. If all windows
+reopen on one workspace, it restores their saved assignments from there. For
+a mixed layout, it only moves matching windows that reopened on workspace 1.
 Reapply the AeroSpace config after changing the native menu bar's auto-hide
 setting so tiled windows fit the bar. JankyBorders adds a purple outline to the focused
 window on macOS 14 and later. After installing the Brewfile, `chezmoi apply`
@@ -301,6 +303,7 @@ appearance permissions and reload requirements.
 - [Architecture](docs/architecture.md)
 - [Portability](docs/profiles.md)
 - [Keybinding conventions](docs/keybindings.md)
+- [Mac navigation cheat sheet](docs/navigation/README.md)
 - [Herdr agent workspaces](docs/herdr.md)
 - [Wallpaper assets and provenance](docs/wallpapers.md)
 - [Roadmap and hardware qualification](docs/roadmap.md)
