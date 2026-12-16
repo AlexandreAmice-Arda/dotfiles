@@ -632,7 +632,13 @@ WINDOWS
         esac
     }
     # shellcheck disable=SC2317,SC2329
-    sketchybar() { printf '%s\n' "$@"; }
+    sketchybar() {
+        if [[ $1 == --query ]]; then
+            printf '%s\n' '{"name":"machine","bounding_rects":{}}'
+        else
+            printf '%s\n' "$@"
+        fi
+    }
     # shellcheck disable=SC1091
     source "$mac_portable/.config/sketchybar/workspaces"
 )

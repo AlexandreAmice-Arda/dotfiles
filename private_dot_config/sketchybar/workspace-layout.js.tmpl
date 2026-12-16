@@ -6,9 +6,9 @@ function run(argv) {
     const items = JSON.parse(argv[2]);
     const screens = $.NSScreen.screens;
     const family = {{ .desktop.fonts.terminal | quote }};
-    const font = $.NSFontManager.sharedFontManager.fontWithFamilyTraitsWeightSize(family, 0, 6, 12);
+    const font = $.NSFontManager.sharedFontManager.fontWithFamilyTraitsWeightSize(family, 0, 6, 13);
     const attributes = $.NSDictionary.dictionaryWithObjectForKey(
-        font.isNil() ? $.NSFont.monospacedSystemFontOfSizeWeight(12, 0) : font, $.NSFontAttributeName);
+        font.isNil() ? $.NSFont.monospacedSystemFontOfSizeWeight(13, 0) : font, $.NSFontAttributeName);
     const width = text => Math.ceil($(text).sizeWithAttributes(attributes).width);
     const aliases = {'com.microsoft.VSCode': 'VS Code', 'com.google.Chrome': 'Chrome'};
     const rows = [];
