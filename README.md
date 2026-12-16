@@ -255,6 +255,9 @@ and stops saving when macOS requests logout or shutdown. After AeroSpace starts,
 the helper waits 30 seconds before restoring matching windows. If all windows
 reopen on one workspace, it restores their saved assignments from there. For
 a mixed layout, it only moves matching windows that reopened on workspace 1.
+Hammerspoon pauses snapshots while the Mac is locked or asleep. After unlock
+or wake, the helper returns surviving windows displaced to workspace 1 to
+their saved workspaces.
 Reapply the AeroSpace config after changing the native menu bar's auto-hide
 setting so tiled windows fit the bar. JankyBorders adds a purple outline to the focused
 window on macOS 14 and later. After installing the Brewfile, `chezmoi apply`
